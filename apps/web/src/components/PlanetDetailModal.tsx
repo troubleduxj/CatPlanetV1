@@ -1,0 +1,147 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Modal } from './ui/Modal';
+import { PlanetScene } from '../three/PlanetScene';
+import { CatAvatar } from './CatAvatar';
+import { THEMES } from '../data/themes';
+import { useI18n } from '../i18n';
+import { useStore } from '../store/useStore';
+import { IconHeart } from './ui/Icons';
+import type { PlanetConfig, PresetId } from '../types';
+
+export interface DetailPayload {
+  id: string;
+  planetName: string;
+  catName: string;
+  creator?: string;
+  config: PlanetConfig;
+  presetId: PresetId;
+  likes: number;
+  liked?: boolean;
+  origin?: 'own' | 'imported';
+}
+
+/**
+ * Interactive detail view: a live 3D planet you can orbit,
+ * with facts and actions on the side.
+ */
+export function PlanetDetailModal({
+  data,
+  onClose,
+  onLike,
+  shared = false,
+}: {
+  data: DetailPayload;
+  onClose: () => void;
+  onLike?: (id: string) => void;
+  shared?: boolean;
+}) {
+  const { t, lang } = useI18n();
+  const navigate = useNavigate();
+  const liked = useStore((s) => s.liked[data.id]);
+  const isLiked = data.liked ?? liked;
+  const [rotate, setRotate] = useState(true);
+
+  const theme = THEMES[data.config.theme];
+
+  return (
+    <Modal onClose={onClose}>
+      <div className="modal-head">
+        <h3>{data.planetName}</h3>
+        <button className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
+          ✕
+        </button>
+      </div>
+      <div className="modal-body">
+        <div className="modal-detail-grid">
+          <div className="modal-canvas-box">
+            <PlanetScene
+              config={data.config}
+              presetId={data.presetId}
+              autoRotate={rotate}
+              captureId={`detail-${data.id}`}
+            />
+            <div className="viewport-hud">
+              <button
+                className={`icon-btn ${rotate ? 'active' : ''}`}
+                onClick={() => setRotate((v) => !v)}
+                title={t('studio.camera.rotate')}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" width={18} height={18}>
+                  <path d="M20 12a8 8 0 1 1-2.3-5.6" />
+                  <path d="M20 3.5V7h-3.5" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div className="stack">
+            {data.creator && (
+              <div className="row">
+                <CatAvatar presetId={data.presetId} size={44} />
+                <div>
+                  <div style={{ fontWeight: 560 }}>{data.catName}</div>
+                  <div className="faint small">
+                    {t('explore.by')} {data.creator}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="detail-facts">
+              <div className="fact-row">
+                <span className="fk">{t('explore.theme')}</span>
+                <span className="fv">
+                  <span className="theme-dot" style={{ background: theme.thumb.base }} />
+                  {t(`theme.${data.config.theme}` as never)}
+                </span>
+              </div>
+              <div className="fact-row">
+                <span className="fk">{t('explore.resident')}</span>
+                <span className="fv">{data.catName}</span>
+              </div>
+              <div className="fact-row">
+                <span className="fk">{t('studio.section.light')}</span>
+                <span className="fv">{t(`studio.tod.${data.config.timeOfDay}` as never)}</span>
+              </div>
+              {data.creator && (
+                <div className="fact-row">
+                  <span className="fk">{t('explore.like')}</span>
+                  <span className="fv">
+                    {(data.likes + (isLiked && !data.liked ? 1 : 0)).toLocaleString(
+                      lang === 'zh' ? 'zh-CN' : 'en-US',
+                    )}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="stack mt-1" style={{ gap: 10 }}>
+              {data.creator && onLike && (
+                <button
+                  className={`btn ${isLiked ? 'btn-primary' : 'btn-ghost'} w-full`}
+                  onClick={() => onLike(data.id)}
+                >
+                  <IconHeart fill={isLiked ? 'currentColor' : 'none'} />
+                  {isLiked ? t('explore.like') : t('explore.like')}
+                </button>
+              )}
+              <button
+                className="btn btn-ghost w-full"
+                onClick={() => {
+                  navigate(
+                    `/studio?from=${encodeURIComponent(
+                      JSON.stringify({ theme: data.config.theme, building: data.config.building }),
+                    )}`,
+                  );
+                }}
+              >
+                {t('explore.detail.cta')}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}

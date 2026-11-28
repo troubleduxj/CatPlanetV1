@@ -1,0 +1,15 @@
+{
+  "name": "cat-planet",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.10.0",
+  "scripts": {
+    "dev:web": "pnpm --filter @cat-planet/web dev",
+    "build:web": "pnpm --filter @cat-planet/web build",
+    "build:shared": "pnpm --filter @cat-planet/shared build",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

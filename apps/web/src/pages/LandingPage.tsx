@@ -1,0 +1,152 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { PlanetScene } from '../three/PlanetScene';
+import { PlanetCard, type PlanetCardData } from '../components/PlanetCard';
+import { PlanetDetailModal, type DetailPayload } from '../components/PlanetDetailModal';
+import { SAMPLE_PLANETS } from '../data/samplePlanets';
+import { useI18n } from '../i18n';
+import { useStore } from '../store/useStore';
+import { Reveal } from '../components/ui/Reveal';
+import { IconChevronDown, IconPaw, IconSparkles, IconCompass } from '../components/ui/Icons';
+import type { PlanetConfig } from '../types';
+import type { TranslationKey } from '../i18n/en';
+
+const HERO_CONFIG: PlanetConfig = {
+  theme: 'forest',
+  seed: 305118472,
+  timeOfDay: 'dawn',
+  building: 'cottage',
+  decorations: ['trees', 'flowers', 'grass', 'pond', 'rocks', 'clouds', 'catcorner', 'butterflies'],
+};
+
+export function LandingPage() {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const liked = useStore((s) => s.liked);
+  const toggleLike = useStore((s) => s.toggleLike);
+  const [detail, setDetail] = useState<DetailPayload | null>(null);
+
+  const gallery = SAMPLE_PLANETS.slice(0, 6).map((sp) => ({
+    id: sp.id,
+    planetName: sp.planetName,
+    catName: sp.cat.name,
+    creator: sp.creator,
+    config: sp.config,
+    presetId: sp.cat.presetId,
+    likes: sp.baseLikes + (liked[sp.id] ? 1 : 0),
+    liked: liked[sp.id],
+  }));
+
+  const openDetail = (d: PlanetCardData) => setDetail(d);
+
+  const like = (id: string) => toggleLike(id);
+
+  return (
+    <main className="page">
+      {/* ---------- HERO ---------- */}
+      <section className="hero">
+        <div className="hero-canvas">
+          <PlanetScene config={HERO_CONFIG} presetId="orange-tabby" autoRotate heroOffset />
+        </div>
+        <div className="hero-scrim" />
+
+        <div className="container hero-container">
+          <div className="hero-content">
+            <div className="hero-badge">
+              <span className="dot" />
+              {t('landing.hero.badge')}
+            </div>
+            <h1 className="display">
+              {t('landing.hero.title1')}
+              <br />
+              <span className="serif-i">{t('landing.hero.title2')}</span>
+            </h1>
+            <p className="subtitle">{t('landing.hero.subtitle')}</p>
+            <div className="hero-actions">
+              <button className="btn btn-primary btn-lg" onClick={() => navigate('/create')}>
+                <IconPaw />
+                {t('landing.hero.cta')}
+              </button>
+              <button className="btn btn-ghost btn-lg" onClick={() => navigate('/explore')}>
+                <IconCompass />
+                {t('landing.hero.cta2')}
+              </button>
+            </div>
+            <div className="hero-hint">{t('landing.hero.hint')}</div>
+          </div>
+        </div>
+        <div className="scroll-cue">
+          <IconChevronDown width={20} height={20} />
+        </div>
+      </section>
+
+      {/* ---------- GALLERY ---------- */}
+      <section className="section">
+        <div className="container">
+          <Reveal>
+            <div className="section-head">
+              <div>
+                <div className="kicker">{t('landing.gallery.kicker')}</div>
+                <h2 className="display mt-1" style={{ marginTop: 14 }}>
+                  {t('landing.gallery.title')}
+                </h2>
+                <p className="subtitle">{t('landing.gallery.subtitle')}</p>
+              </div>
+              <button className="btn btn-quiet" onClick={() => navigate('/explore')}>
+                {t('common.viewAll')} →
+              </button>
+            </div>
+          </Reveal>
+          <div className="card-grid">
+            {gallery.map((g, i) => (
+              <Reveal key={g.id} delay={i * 60}>
+                <PlanetCard data={g} onOpen={openDetail} onLike={like} />
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- HOW IT WORKS ---------- */}
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="container">
+          <Reveal>
+            <div className="section-head">
+              <div>
+                <div className="kicker">{t('landing.how.kicker')}</div>
+                <h2 className="display" style={{ marginTop: 14 }}>
+                  {t('landing.how.title')}
+                </h2>
+              </div>
+            </div>
+          </Reveal>
+          <div className="how-grid">
+            {[1, 2, 3].map((n) => (
+              <Reveal key={n} delay={n * 80}>
+                <div className="how-card">
+                  <div className="how-num">0{n}</div>
+                  <h3>{t(`landing.how.s${n}.title` as TranslationKey)}</h3>
+                  <p>{t(`landing.how.s${n}.desc` as TranslationKey)}</p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- CTA ---------- */}
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="container cta-band">
+          <Reveal>
+            <div className="kicker no-rule">{t('landing.cta.kicker')}</div>
+            <h2 className="display">{t('landing.cta.title')}</h2>
+            <button className="btn btn-primary btn-lg" onClick={() => navigate('/create')}>
+              <IconSparkles />
+              {t('landing.cta.button')}
+            </button>
+          </Reveal>
+        </div>
+      </section>
+    </main>
+  );
+}
