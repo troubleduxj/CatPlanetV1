@@ -201,6 +201,9 @@ export const zh: Record<TranslationKey, string> = {
   'explore.count': '{n} 颗星球',
   'explore.sort.latest': '最新',
   'explore.sort.hot': '热门',
+  'explore.sort.following': '关注',
+  'explore.scopeFollowing': '只看关注',
+  'explore.scopeHint': '只显示你关注的创造者的星球',
   'explore.offline': '暂时连不上社区',
   'explore.offlineDesc': '服务器可能没有启动。请检查连接后重试。',
   'explore.retry': '重试',
@@ -277,6 +280,18 @@ export const zh: Record<TranslationKey, string> = {
   'login.error.invalidCredentials': '邮箱或密码不正确。',
   'login.error.rateLimited': '尝试次数过多——请稍等一分钟再试。',
   'login.error.generic': '出了点问题，请重试。',
+
+  // profile
+  'profile.follow': '关注',
+  'profile.following': '已关注',
+  'profile.unfollow': '取关',
+  'profile.stats.followers': '关注者',
+  'profile.stats.following': '正在关注',
+  'profile.planetsTitle': '公开星球',
+  'profile.thisIsYou': '这就是你',
+  'profile.notFound': '这位旅行者不存在',
+  'profile.noPublicPlanets': '还没有公开的星球。',
+  'profile.joined': '加入于',
 
   // share visibility
   'share.visibility': '可见性',

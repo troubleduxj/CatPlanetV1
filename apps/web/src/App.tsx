@@ -16,6 +16,7 @@ const ExplorePage = lazy(() => import('./pages/ExplorePage').then((m) => ({ defa
 const CollectionPage = lazy(() => import('./pages/CollectionPage').then((m) => ({ default: m.CollectionPage })));
 const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 
 function Footer() {
   const { t } = useI18n();
@@ -61,6 +62,7 @@ export default function App() {
             <Route path="/collection" element={<CollectionPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/u/:handle" element={<ProfilePage />} />
             <Route path="*" element={<LandingPage />} />
           </Routes>
         </Suspense>

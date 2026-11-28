@@ -4,7 +4,7 @@ import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
 import { FeedPlanetSchema, FeedQuerySchema, LikeResponseSchema, type FeedPlanet } from '@cat-planet/shared';
 import { optionalUser, requireUser } from '../auth';
 import { createDb } from '../db';
-import { cats, comments, likes, planets, users } from '../db/schema';
+import { cats, comments, follows, likes, planets, users } from '../db/schema';
 import { CreateCommentRequestSchema, CommentsResponseSchema, CommentSchema, type Comment } from '@cat-planet/shared';
 import { createMiddleware } from 'hono/factory';
 import type { AppEnv } from '../env';
@@ -40,6 +40,12 @@ export const communityRoute = new Hono<AppEnv>()
       const meId = c.get('userId') ?? null;
 
       const conds = [eq(planets.visibility, 'public')];
+      if (q.scope === 'following') {
+        if (!meId) return c.json({ planets: [], nextCursor: undefined });
+        conds.push(
+          sql`${planets.userId} IN (SELECT followee_id FROM follows WHERE follower_id = ${meId})`,
+        );
+      }
       if (q.theme !== 'all') {
         // config is a JSON column; filter on its theme field
         conds.push(sql`json_extract(${planets.config}, '$.theme') = ${q.theme}`);
@@ -81,6 +87,7 @@ export const communityRoute = new Hono<AppEnv>()
         name: planets.name,
         creatorId: users.id,
         creatorName: users.displayName,
+        creatorHandle: users.handle,
         catName: cats.name,
         catPreset: cats.presetId,
         config: planets.config,
@@ -89,13 +96,18 @@ export const communityRoute = new Hono<AppEnv>()
         createdAt: planets.createdAt,
       };
 
+      const followedJoin = meId
+        ? and(eq(follows.followeeId, planets.userId), eq(follows.followerId, meId))
+        : sql`1 = 0`;
+
       const rows = meId
         ? await db
-            .select({ ...baseSelect, likedByMe: likes.userId })
+            .select({ ...baseSelect, likedByMe: likes.userId, followedByMe: follows.followerId })
             .from(planets)
             .innerJoin(users, eq(planets.userId, users.id))
             .innerJoin(cats, eq(planets.catId, cats.id))
             .leftJoin(likes, and(eq(likes.planetId, planets.id), eq(likes.userId, meId)))
+            .leftJoin(follows, followedJoin)
             .where(conds.length ? and(...conds) : undefined)
             .orderBy(...orderBy)
             .limit(q.limit + 1)
@@ -108,7 +120,7 @@ export const communityRoute = new Hono<AppEnv>()
               .where(conds.length ? and(...conds) : undefined)
               .orderBy(...orderBy)
               .limit(q.limit + 1)
-          ).map((r) => ({ ...r, likedByMe: null as string | null }));
+          ).map((r) => ({ ...r, likedByMe: null as string | null, followedByMe: null as string | null }));
 
       const hasMore = rows.length > q.limit;
       const page = hasMore ? rows.slice(0, q.limit) : rows;
@@ -125,7 +137,12 @@ export const communityRoute = new Hono<AppEnv>()
           FeedPlanetSchema.parse({
             id: r.id,
             name: r.name,
-            creator: { id: r.creatorId, displayName: r.creatorName },
+            creator: {
+              id: r.creatorId,
+              displayName: r.creatorName,
+              handle: r.creatorHandle ?? null,
+              followedByMe: Boolean(r.followedByMe),
+            },
             cat: { name: r.catName, presetId: r.catPreset },
             config,
             thumbnailUrl: thumbnailUrl(r.thumbnailKey, c.req.url) ?? '',

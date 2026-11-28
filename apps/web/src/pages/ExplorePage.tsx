@@ -3,6 +3,7 @@ import { PlanetCard, type PlanetCardData } from '../components/PlanetCard';
 import { PlanetDetailModal, type DetailPayload } from '../components/PlanetDetailModal';
 import { useI18n } from '../i18n';
 import { useFeed, useLikeMutation, type FeedSort } from '../api/feed';
+import { useFollowMutation } from '../api/profile';
 import { Reveal } from '../components/ui/Reveal';
 import { IconSparkles } from '../components/ui/Icons';
 import type { ThemeId, TranslationKey } from '../types';
@@ -13,10 +14,12 @@ export function ExplorePage() {
   const { t } = useI18n();
   const [filter, setFilter] = useState<ThemeId | 'all'>('all');
   const [sort, setSort] = useState<FeedSort>('latest');
+  const [scope, setScope] = useState<'all' | 'following'>('all');
   const [detail, setDetail] = useState<DetailPayload | null>(null);
   const likeMutation = useLikeMutation();
+  const followMutation = useFollowMutation();
 
-  const feed = useFeed(sort, filter);
+  const feed = useFeed(sort, filter, scope);
   const cards = useMemo<PlanetCardData[]>(
     () => feed.data?.pages.flatMap((p) => p.items) ?? [],
     [feed.data],
@@ -46,13 +49,22 @@ export function ExplorePage() {
           ))}
         </div>
 
-        {/* sort */}
-        <div className="segmented" style={{ maxWidth: 260, marginBottom: 34 }}>
-          {(['latest', 'hot'] as FeedSort[]).map((s) => (
-            <button key={s} className={sort === s ? 'active' : ''} onClick={() => setSort(s)}>
-              {t(s === 'latest' ? 'explore.sort.latest' : 'explore.sort.hot')}
-            </button>
-          ))}
+        {/* sort + scope */}
+        <div className="row" style={{ marginBottom: 34, flexWrap: 'wrap', gap: 12 }}>
+          <div className="segmented" style={{ maxWidth: 260 }}>
+            {(['latest', 'hot'] as FeedSort[]).map((s) => (
+              <button key={s} className={sort === s ? 'active' : ''} onClick={() => setSort(s)}>
+                {t(s === 'latest' ? 'explore.sort.latest' : 'explore.sort.hot')}
+              </button>
+            ))}
+          </div>
+          <button
+            className={`chip ${scope === 'following' ? 'selected' : ''}`}
+            onClick={() => setScope(scope === 'following' ? 'all' : 'following')}
+            title={t('explore.scopeHint')}
+          >
+            {t('explore.scopeFollowing')}
+          </button>
         </div>
 
         {feed.isLoading ? (
@@ -86,6 +98,11 @@ export function ExplorePage() {
                       likeMutation.isPending
                         ? undefined
                         : (id, like) => likeMutation.mutateAsync({ id, like }).catch(() => undefined)
+                    }
+                    onFollow={
+                      followMutation.isPending
+                        ? undefined
+                        : (handle, follow) => followMutation.mutateAsync({ handle, follow }).catch(() => undefined)
                     }
                   />
                 </Reveal>

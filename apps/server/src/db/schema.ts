@@ -58,6 +58,23 @@ export const planets = sqliteTable('planets', {
   updatedAt: integer('updated_at').notNull(),
 });
 
+export const follows = sqliteTable(
+  'follows',
+  {
+    followerId: text('follower_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    followeeId: text('followee_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.followerId, t.followeeId] }),
+    index('idx_follows_followee').on(t.followeeId),
+  ],
+);
+
 export const comments = sqliteTable(
   'comments',
   {

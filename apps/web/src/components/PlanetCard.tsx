@@ -11,6 +11,9 @@ export interface PlanetCardData {
   planetName: string;
   catName: string;
   creator?: string;
+  /** creator's profile handle — enables the follow button and profile link */
+  creatorHandle?: string;
+  followedByMe?: boolean;
   config: PlanetConfig;
   presetId: PresetId;
   likes: number;
@@ -57,15 +60,19 @@ export function PlanetCard({
   data,
   onOpen,
   onLike,
+  onFollow,
   thumbUrl,
 }: {
   data: PlanetCardData;
   onOpen: (d: PlanetCardData) => void;
   onLike?: (id: string, liked: boolean) => void;
+  onFollow?: (handle: string, follow: boolean) => void;
   thumbUrl?: string;
 }) {
   const { t } = useI18n();
   const theme = THEMES[data.config.theme];
+  const creatorHandle = data.creatorHandle;
+  const showFollow = Boolean(onFollow && creatorHandle);
 
   return (
     <button
@@ -111,12 +118,31 @@ export function PlanetCard({
           {data.creator && (
             <>
               <span className="sep">·</span>
-              <span>
-                {t('explore.by')} {data.creator}
-              </span>
+              {data.creatorHandle ? (
+                <a
+                  className="creator-link"
+                  href={`#/u/${data.creatorHandle}`}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {data.creator}
+                </a>
+              ) : (
+                <span>{data.creator}</span>
+              )}
             </>
           )}
         </div>
+        {showFollow && (
+          <button
+            className={`follow-btn ${data.followedByMe ? 'following' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onFollow?.(creatorHandle!, !data.followedByMe);
+            }}
+          >
+            {data.followedByMe ? t('profile.following') : t('profile.follow')}
+          </button>
+        )}
       </div>
     </button>
   );

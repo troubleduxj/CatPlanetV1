@@ -19,6 +19,8 @@ function toCard(p: FeedPlanet): PlanetCardData {
     planetName: p.name,
     catName: p.cat.name,
     creator: p.creator.displayName,
+    creatorHandle: p.creator.handle ?? undefined,
+    followedByMe: p.creator.followedByMe,
     config: p.config,
     presetId: p.cat.presetId as PlanetCardData['presetId'],
     likes: p.likeCount,
@@ -31,18 +33,20 @@ export type FeedSort = 'latest' | 'hot';
 async function fetchFeed(params: {
   sort: FeedSort;
   theme: ThemeId | 'all';
+  scope?: 'all' | 'following';
   cursor?: string;
 }): Promise<FeedPage> {
   const search = new URLSearchParams({ sort: params.sort, theme: params.theme });
+  if (params.scope && params.scope !== 'all') search.set('scope', params.scope);
   if (params.cursor) search.set('cursor', params.cursor);
   const res = await api<FeedResponse>(`/planets/feed?${search.toString()}`);
   return { items: res.planets.map(toCard), nextCursor: res.nextCursor };
 }
 
-export function useFeed(sort: FeedSort, theme: ThemeId | 'all') {
+export function useFeed(sort: FeedSort, theme: ThemeId | 'all', scope: 'all' | 'following' = 'all') {
   return useInfiniteQuery({
-    queryKey: ['feed', sort, theme],
-    queryFn: ({ pageParam }) => fetchFeed({ sort, theme, cursor: pageParam }),
+    queryKey: ['feed', sort, theme, scope],
+    queryFn: ({ pageParam }) => fetchFeed({ sort, theme, scope, cursor: pageParam }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor,
     staleTime: 30_000,

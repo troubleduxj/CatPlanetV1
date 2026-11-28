@@ -32,6 +32,9 @@ export const FeedPlanetSchema = z.object({
   creator: z.object({
     id: z.string(),
     displayName: z.string(),
+    handle: z.string().nullable(),
+    /** whether the current viewer follows this creator */
+    followedByMe: z.boolean().default(false),
   }),
   cat: z.object({
     name: z.string(),
@@ -120,6 +123,8 @@ export type MyPlanetsResponse = z.infer<typeof MyPlanetsResponseSchema>;
 /** GET /planets/feed */
 export const FeedQuerySchema = z.object({
   sort: z.enum(['latest', 'hot']).default('latest'),
+  /** all = everyone public; following = only creators the viewer follows */
+  scope: z.enum(['all', 'following']).default('all'),
   theme: z
     .enum(['forest', 'ocean', 'sakura', 'snow', 'galaxy', 'dream', 'all'])
     .default('all'),
@@ -201,6 +206,49 @@ export const UpdateMeRequestSchema = z.object({
   bio: z.string().max(200).optional(),
 });
 export type UpdateMeRequest = z.infer<typeof UpdateMeRequestSchema>;
+
+/* ---------- profiles & follows ---------- */
+
+export const ProfileSchema = z.object({
+  id: z.string(),
+  displayName: z.string(),
+  handle: z.string(),
+  bio: z.string().nullable(),
+  createdAt: z.string(),
+  followers: z.number().int().min(0),
+  following: z.number().int().min(0),
+  planetCount: z.number().int().min(0),
+  /** null when viewed anonymously */
+  followedByMe: z.boolean().nullable(),
+  isMe: z.boolean(),
+});
+export type Profile = z.infer<typeof ProfileSchema>;
+
+export const ProfileResponseSchema = z.object({
+  profile: ProfileSchema,
+  planets: z.array(FeedPlanetSchema),
+});
+export type ProfileResponse = z.infer<typeof ProfileResponseSchema>;
+
+export const FollowResponseSchema = z.object({
+  handle: z.string(),
+  following: z.boolean(),
+  followers: z.number().int().min(0),
+});
+export type FollowResponse = z.infer<typeof FollowResponseSchema>;
+
+export const FollowListEntrySchema = z.object({
+  id: z.string(),
+  displayName: z.string(),
+  handle: z.string(),
+  followedByMe: z.boolean().nullable(),
+});
+export type FollowListEntry = z.infer<typeof FollowListEntrySchema>;
+
+export const FollowListResponseSchema = z.object({
+  users: z.array(FollowListEntrySchema),
+});
+export type FollowListResponse = z.infer<typeof FollowListResponseSchema>;
 
 /* ---------- likes ---------- */
 

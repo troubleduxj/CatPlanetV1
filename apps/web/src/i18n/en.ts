@@ -199,6 +199,9 @@ export const en = {
   'explore.count': '{n} planets',
   'explore.sort.latest': 'Latest',
   'explore.sort.hot': 'Popular',
+  'explore.sort.following': 'Following',
+  'explore.scopeFollowing': 'Following only',
+  'explore.scopeHint': 'Show only planets from creators you follow',
   'explore.offline': 'Community unreachable',
   'explore.offlineDesc': 'The server may be asleep. Check your connection and retry.',
   'explore.retry': 'Retry',
@@ -275,6 +278,18 @@ export const en = {
   'login.error.invalidCredentials': 'Email or password is incorrect.',
   'login.error.rateLimited': 'Too many attempts — wait a minute and try again.',
   'login.error.generic': 'Something went wrong. Please try again.',
+
+  // profile
+  'profile.follow': 'Follow',
+  'profile.following': 'Following',
+  'profile.unfollow': 'Unfollow',
+  'profile.stats.followers': 'followers',
+  'profile.stats.following': 'following',
+  'profile.planetsTitle': 'Public planets',
+  'profile.thisIsYou': 'This is you',
+  'profile.notFound': 'This traveler does not exist',
+  'profile.noPublicPlanets': 'No public planets yet.',
+  'profile.joined': 'Joined',
 
   // share visibility
   'share.visibility': 'Visibility',
