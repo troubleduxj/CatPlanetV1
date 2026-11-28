@@ -15,13 +15,14 @@ packages/shared  前后端共享契约（Zod schema：星球配置 / 猫档案 /
 ```bash
 pnpm install
 pnpm dev:web        # http://localhost:5173
+pnpm test           # Vitest 全部测试
 pnpm build:web      # 前端构建
 pnpm typecheck      # 全工作区类型检查
 ```
 
 ## 路线图
 
-V2 进行中（docs/V2-DESIGN.md）：M6 身份体系 ✅ · M7 评论+可见性 ✅ · M8 关注+主页 ✅
+V2 进行中（docs/V2-DESIGN.md）：M6 身份体系 ✅ · M7 评论+可见性 ✅ · M8 关注+主页 ✅ · M9 PWA ✅ · M10 CI/CD ✅
 
 - [x] M1 工作区搭建 + 前端迁入 + shared 契约包
 - [x] M2 API 骨架（Hono + D1 + 匿名 token）
