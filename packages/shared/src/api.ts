@@ -1,6 +1,23 @@
 import { z } from 'zod';
 import { CatProfileSchema, PlanetConfigSchema } from './planet';
 
+/* ---------- cats ---------- */
+
+/** PUT /me/cats/:id — upsert one of my cats. */
+export const SaveCatRequestSchema = CatProfileSchema;
+export type SaveCatRequest = z.infer<typeof SaveCatRequestSchema>;
+
+export const MyCatSchema = CatProfileSchema.extend({
+  id: z.string(),
+  createdAt: z.string(),
+});
+export type MyCat = z.infer<typeof MyCatSchema>;
+
+export const MyCatsResponseSchema = z.object({
+  cats: z.array(MyCatSchema),
+});
+export type MyCatsResponse = z.infer<typeof MyCatsResponseSchema>;
+
 /* ---------- planets ---------- */
 
 /** A planet in the community feed. */
@@ -16,7 +33,7 @@ export const FeedPlanetSchema = z.object({
     presetId: z.string(),
   }),
   config: PlanetConfigSchema,
-  /** URL of the rendered thumbnail in R2 (may be empty for legacy rows) */
+  /** absolute URL of the rendered thumbnail (may be empty for legacy rows) */
   thumbnailUrl: z.string().url().or(z.literal('')).optional(),
   likeCount: z.number().int().min(0),
   likedByMe: z.boolean().default(false),
@@ -24,13 +41,13 @@ export const FeedPlanetSchema = z.object({
 });
 export type FeedPlanet = z.infer<typeof FeedPlanetSchema>;
 
-/** Create or update one of my planets. */
+/** PUT /me/planets/:id — create or update one of my planets. */
 export const SavePlanetRequestSchema = z.object({
-  id: z.string().min(1).max(40).optional(),
   name: z.string().min(1).max(60),
-  cat: CatProfileSchema,
+  /** must reference a cat owned by the caller */
+  catId: z.string().min(1).max(40),
   config: PlanetConfigSchema,
-  /** base64 data URL captured client-side; server uploads to R2 */
+  /** base64 data URL captured client-side; server decodes into R2 */
   thumbnailDataUrl: z.string().max(400_000).optional(),
 });
 export type SavePlanetRequest = z.infer<typeof SavePlanetRequestSchema>;
@@ -40,6 +57,23 @@ export const SavePlanetResponseSchema = z.object({
   thumbnailUrl: z.string().optional(),
 });
 export type SavePlanetResponse = z.infer<typeof SavePlanetResponseSchema>;
+
+export const MyPlanetSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  catId: z.string(),
+  config: PlanetConfigSchema,
+  thumbnailUrl: z.string().optional(),
+  likeCount: z.number().int().min(0),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type MyPlanet = z.infer<typeof MyPlanetSchema>;
+
+export const MyPlanetsResponseSchema = z.object({
+  planets: z.array(MyPlanetSchema),
+});
+export type MyPlanetsResponse = z.infer<typeof MyPlanetsResponseSchema>;
 
 /** GET /planets/feed */
 export const FeedQuerySchema = z.object({

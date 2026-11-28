@@ -2,6 +2,9 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { sessionRoute } from './routes/session';
 import { meRoute } from './routes/me';
+import { catsRoute } from './routes/cats';
+import { myPlanetsRoute } from './routes/myPlanets';
+import { communityRoute } from './routes/community';
 import type { AppEnv } from './env';
 
 const app = new Hono<AppEnv>();
@@ -22,8 +25,11 @@ app.get('/health', (c) => c.json({ ok: true, time: new Date().toISOString() }));
 
 app.route('/session', sessionRoute);
 app.route('/me', meRoute);
+app.route('/me/cats', catsRoute);
+app.route('/me/planets', myPlanetsRoute);
+app.route('/', communityRoute);
 
-/* M3 will mount: /me/planets, /planets/feed, /planets/:id/like, thumbnails */
+/* R2 bucket binding exercised in M3 (thumbnails). D1 migrations: `pnpm --filter @cat-planet/server db:migrate:local` */
 
 app.notFound((c) => c.json({ error: 'not_found' }, 404));
 app.onError((err, c) => {

@@ -41,3 +41,12 @@ export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
   c.set('userId', userId);
   await next();
 });
+
+/** Optional identity: sets userId when a valid token is present, never rejects. */
+export const optionalUser = createMiddleware<AppEnv>(async (c, next) => {
+  const header = c.req.header('Authorization') ?? '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  const userId = token ? await verifySessionToken(c.env, token) : null;
+  if (userId) c.set('userId', userId);
+  await next();
+});
