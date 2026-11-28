@@ -10,6 +10,7 @@ import { Cat } from './CatModel';
 import { ThemeBackdrop, Atmosphere } from './Effects';
 import { TIME_OF_DAY, LIGHTING_MOODS } from '../data/themes';
 import { useUIStore } from '../store/useStore';
+import { ErrorBoundary } from '../app/ErrorBoundary';
 import type { PlanetConfig, PresetId } from '../types';
 
 /* ---------- lights + environment ---------- */
@@ -211,6 +212,7 @@ export function PlanetScene({
 
   return (
     <div className={className} style={{ position: 'absolute', inset: 0 }}>
+      <ErrorBoundary compact>
       <Canvas
         camera={{ position: [2.6, 5.2, 26.5], fov: 42, near: 0.1, far: 400 }}
         dpr={[1, 2]}
@@ -246,6 +248,7 @@ export function PlanetScene({
         <CaptureHelper captureId={captureId} />
         <ViewOffset enabled={heroOffset} />
       </Canvas>
+      </ErrorBoundary>
     </div>
   );
 }

@@ -39,7 +39,11 @@ export function buildShareUrl(
   config: PlanetConfig,
   creator?: string,
 ): string {
-  const base = `${window.location.origin}${window.location.pathname}`;
+  const origin =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}`
+      : 'https://catplanet.app/';
+  const base = origin;
   const code = encodeSharedPlanet({
     planetName,
     catName,

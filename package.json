@@ -7,7 +7,9 @@
     "dev:web": "pnpm --filter @cat-planet/web dev",
     "build:web": "pnpm --filter @cat-planet/web build",
     "build:shared": "pnpm --filter @cat-planet/shared build",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter @cat-planet/web test",
+    "seed:demo": "node apps/server/scripts/seed-demo.mjs"
   },
   "engines": {
     "node": ">=20"
