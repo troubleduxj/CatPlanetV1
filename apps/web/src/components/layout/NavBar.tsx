@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useI18n } from '../../i18n';
 import { useStore } from '../../store/useStore';
+import { pushDisplayName } from '../../api/sync';
 import { CatAvatar } from '../CatAvatar';
 import { IconHome, IconCompass, IconLayers, IconMenu, IconPaw, IconX } from '../ui/Icons';
 import type { TranslationKey } from '../../i18n/en';
@@ -23,7 +24,6 @@ export function NavBar() {
   const [profileOpen, setProfileOpen] = useState(false);
   const cats = useStore((s) => s.cats);
   const planets = useStore((s) => s.planets);
-  const liked = useStore((s) => s.liked);
   const userName = useStore((s) => s.userName);
   const setUserName = useStore((s) => s.setUserName);
   const profileRef = useRef<HTMLDivElement>(null);
@@ -55,8 +55,6 @@ export function NavBar() {
     { to: '/explore', label: t('nav.explore'), icon: IconCompass },
     { to: '/collection', label: t('nav.collection'), icon: IconLayers },
   ];
-
-  const likeCount = Object.values(liked).filter(Boolean).length;
 
   return (
     <header className={`nav ${scrolled ? 'scrolled' : ''}`}>
@@ -120,17 +118,16 @@ export function NavBar() {
                     <b>{cats.length}</b>
                     <span>{t('profile.stats.cats')}</span>
                   </div>
-                  <div className="stat-chip">
-                    <b>{likeCount}</b>
-                    <span>{t('profile.stats.likes')}</span>
-                  </div>
                 </div>
                 <label className="field-label">{t('profile.name')}</label>
                 <input
                   className="input"
                   value={userName}
                   placeholder={lang === 'zh' ? '旅行者' : 'Explorer'}
-                  onChange={(e) => setUserName(e.target.value)}
+                  onChange={(e) => {
+                    setUserName(e.target.value);
+                    if (e.target.value.trim()) pushDisplayName(e.target.value).catch(() => undefined);
+                  }}
                 />
                 <div className="faint small mt-1">{t('profile.hint')}</div>
                 <button

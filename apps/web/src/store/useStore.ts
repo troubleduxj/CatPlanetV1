@@ -14,7 +14,6 @@ interface AppState {
   userName: string;
   cats: Cat[];
   planets: CatPlanet[];
-  liked: Record<string, boolean>;
   draft: Partial<Cat> | null;
 
   setLang: (l: Lang) => void;
@@ -24,7 +23,6 @@ interface AppState {
   deleteCat: (id: string) => void;
   savePlanet: (planet: CatPlanet) => void;
   deletePlanet: (id: string) => void;
-  toggleLike: (id: string) => void;
 }
 
 let toastSeq = 1;
@@ -36,7 +34,6 @@ export const useStore = create<AppState>()(
       userName: '',
       cats: [],
       planets: [],
-      liked: {},
       draft: null,
 
       setLang: (l) => set({ lang: l }),
@@ -59,7 +56,6 @@ export const useStore = create<AppState>()(
           return { planets: [...s.planets, planet] };
         }),
       deletePlanet: (id) => set((s) => ({ planets: s.planets.filter((p) => p.id !== id) })),
-      toggleLike: (id) => set((s) => ({ liked: { ...s.liked, [id]: !s.liked[id] } })),
     }),
     {
       name: 'cat-planet-v1',
@@ -68,7 +64,6 @@ export const useStore = create<AppState>()(
         userName: s.userName,
         cats: s.cats,
         planets: s.planets,
-        liked: s.liked,
         draft: s.draft,
       }),
     },

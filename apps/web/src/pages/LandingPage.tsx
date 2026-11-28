@@ -4,8 +4,8 @@ import { PlanetScene } from '../three/PlanetScene';
 import { PlanetCard, type PlanetCardData } from '../components/PlanetCard';
 import { PlanetDetailModal, type DetailPayload } from '../components/PlanetDetailModal';
 import { SAMPLE_PLANETS } from '../data/samplePlanets';
+import { useFeed, useLikeMutation } from '../api/feed';
 import { useI18n } from '../i18n';
-import { useStore } from '../store/useStore';
 import { Reveal } from '../components/ui/Reveal';
 import { IconChevronDown, IconPaw, IconSparkles, IconCompass } from '../components/ui/Icons';
 import type { PlanetConfig } from '../types';
@@ -22,24 +22,30 @@ const HERO_CONFIG: PlanetConfig = {
 export function LandingPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const liked = useStore((s) => s.liked);
-  const toggleLike = useStore((s) => s.toggleLike);
   const [detail, setDetail] = useState<DetailPayload | null>(null);
+  const likeMutation = useLikeMutation();
 
-  const gallery = SAMPLE_PLANETS.slice(0, 6).map((sp) => ({
-    id: sp.id,
-    planetName: sp.planetName,
-    catName: sp.cat.name,
-    creator: sp.creator,
-    config: sp.config,
-    presetId: sp.cat.presetId,
-    likes: sp.baseLikes + (liked[sp.id] ? 1 : 0),
-    liked: liked[sp.id],
-  }));
+  /* live community feed (hot first); graceful fallback to demo fixtures offline */
+  const feed = useFeed('hot', 'all');
+  const feedCards = feed.data?.pages.flatMap((p) => p.items) ?? [];
+  const gallery: PlanetCardData[] =
+    feedCards.length >= 3
+      ? feedCards.slice(0, 6)
+      : SAMPLE_PLANETS.slice(0, 6).map((sp) => ({
+          id: sp.id,
+          planetName: sp.planetName,
+          catName: sp.cat.name,
+          creator: sp.creator,
+          config: sp.config,
+          presetId: sp.cat.presetId,
+          likes: sp.baseLikes,
+          liked: false,
+        }));
 
   const openDetail = (d: PlanetCardData) => setDetail(d);
 
-  const like = (id: string) => toggleLike(id);
+  const like = (id: string, like: boolean) =>
+    likeMutation.mutateAsync({ id, like }).catch(() => undefined);
 
   return (
     <main className="page">

@@ -5,6 +5,7 @@ import { THEMES, TIME_OF_DAY } from '../data/themes';
 import { CatAvatar } from '../components/CatAvatar';
 import { useI18n } from '../i18n';
 import { useStore, useUIStore, newPlanetConfig, uid } from '../store/useStore';
+import { pushPlanet } from '../api/sync';
 import { IconPaw, IconReset, IconRotate, IconSparkles, IconPlus, IconMinus } from '../components/ui/Icons';
 import type { PlanetSceneHandle } from '../three/PlanetScene';
 import type {
@@ -158,6 +159,11 @@ export function StudioPage() {
       updatedAt: now,
     };
     savePlanet(planet);
+    try {
+      await pushPlanet(planet, thumbnail ?? undefined);
+    } catch {
+      useUIStore.getState().pushToast(`@toast.syncFailed`);
+    }
     navigate(andVisit ? `/planet?id=${planet.id}` : '/collection');
   };
 

@@ -199,6 +199,14 @@ export const zh: Record<TranslationKey, string> = {
   'explore.empty': '这个主题下还没有星球。',
   'explore.detail.cta': '造一颗类似的',
   'explore.count': '{n} 颗星球',
+  'explore.sort.latest': '最新',
+  'explore.sort.hot': '热门',
+  'explore.offline': '暂时连不上社区',
+  'explore.offlineDesc': '服务器可能没有启动。请检查连接后重试。',
+  'explore.retry': '重试',
+  'explore.emptyFeed': '宇宙还很安静',
+  'explore.emptyFeedDesc': '还没有人分享星球——去工坊创造第一颗吧。',
+  'explore.loadMore': '加载更多星球',
   'explore.badge.own': '我的星球',
   'explore.badge.imported': '收藏的分享',
   'explore.sharedCreator': '分享的朋友',
@@ -240,6 +248,7 @@ export const zh: Record<TranslationKey, string> = {
   'toast.linkCopied': '链接已复制到剪贴板',
   'toast.photoError': '无法读取该图片',
   'toast.deleted': '已删除',
+  'toast.syncFailed': '已保存到本地——云端同步失败',
 
   // profile
   'profile.title': '个人资料',

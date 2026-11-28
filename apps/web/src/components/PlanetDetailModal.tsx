@@ -5,7 +5,6 @@ import { PlanetScene } from '../three/PlanetScene';
 import { CatAvatar } from './CatAvatar';
 import { THEMES } from '../data/themes';
 import { useI18n } from '../i18n';
-import { useStore } from '../store/useStore';
 import { IconHeart } from './ui/Icons';
 import type { PlanetConfig, PresetId } from '../types';
 
@@ -33,13 +32,13 @@ export function PlanetDetailModal({
 }: {
   data: DetailPayload;
   onClose: () => void;
-  onLike?: (id: string) => void;
+  onLike?: (id: string, liked: boolean) => Promise<unknown> | void;
   shared?: boolean;
 }) {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
-  const liked = useStore((s) => s.liked[data.id]);
-  const isLiked = data.liked ?? liked;
+  const [isLiked, setIsLiked] = useState(data.liked ?? false);
+  const [likeCount, setLikeCount] = useState(data.likes);
   const [rotate, setRotate] = useState(true);
 
   const theme = THEMES[data.config.theme];
@@ -108,9 +107,7 @@ export function PlanetDetailModal({
                 <div className="fact-row">
                   <span className="fk">{t('explore.like')}</span>
                   <span className="fv">
-                    {(data.likes + (isLiked && !data.liked ? 1 : 0)).toLocaleString(
-                      lang === 'zh' ? 'zh-CN' : 'en-US',
-                    )}
+                    {likeCount.toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US')}
                   </span>
                 </div>
               )}
@@ -120,10 +117,18 @@ export function PlanetDetailModal({
               {data.creator && onLike && (
                 <button
                   className={`btn ${isLiked ? 'btn-primary' : 'btn-ghost'} w-full`}
-                  onClick={() => onLike(data.id)}
+                  onClick={() => {
+                    const next = !isLiked;
+                    setIsLiked(next);
+                    setLikeCount((n) => Math.max(0, n + (next ? 1 : -1)));
+                    Promise.resolve(onLike(data.id, next)).catch(() => {
+                      setIsLiked(!next);
+                      setLikeCount((n) => Math.max(0, n + (next ? -1 : 1)));
+                    });
+                  }}
                 >
                   <IconHeart fill={isLiked ? 'currentColor' : 'none'} />
-                  {isLiked ? t('explore.like') : t('explore.like')}
+                  {t('explore.like')}
                 </button>
               )}
               <button

@@ -61,7 +61,7 @@ export function PlanetCard({
 }: {
   data: PlanetCardData;
   onOpen: (d: PlanetCardData) => void;
-  onLike?: (id: string) => void;
+  onLike?: (id: string, liked: boolean) => void;
   thumbUrl?: string;
 }) {
   const { t } = useI18n();
@@ -95,7 +95,7 @@ export function PlanetCard({
               role="button"
               onClick={(e) => {
                 e.stopPropagation();
-                onLike(data.id);
+                onLike(data.id, !data.liked);
               }}
             >
               <IconHeart fill={data.liked ? 'currentColor' : 'none'} />

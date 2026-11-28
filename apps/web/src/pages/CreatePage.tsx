@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useI18n } from '../i18n';
-import { useStore, uid } from '../store/useStore';
+import { useStore, useUIStore, uid } from '../store/useStore';
+import { pushCat } from '../api/sync';
 import { CAT_PRESETS, FUR_COLORS, PERSONALITIES } from '../data/presets';
 import { CatAvatar } from '../components/CatAvatar';
 import { CatTurntable } from '../three/CatTurntable';
@@ -84,6 +85,7 @@ export function CreatePage() {
     };
     addCat(cat);
     setDraft(null);
+    pushCat(cat).catch(() => useUIStore.getState().pushToast(`@toast.syncFailed`));
     navigate(`/studio?cat=${cat.id}&new=1`);
   };
 

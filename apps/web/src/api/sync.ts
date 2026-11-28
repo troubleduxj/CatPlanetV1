@@ -1,0 +1,129 @@
+import { ensureSession, api, getMyCats, getMyPlanets } from './client';
+import { useStore } from '../store/useStore';
+import type { Cat, CatPlanet } from '../types';
+import type { MyCat, MyPlanet } from '@cat-planet/shared';
+
+/* ---------- server DTO → client model ---------- */
+
+function mapCat(dto: MyCat, photo?: string): Cat {
+  return {
+    id: dto.id,
+    type: dto.type,
+    name: dto.name,
+    breed: dto.breed,
+    gender: dto.gender,
+    birthday: dto.birthday,
+    personality: dto.personality ?? [],
+    furColor: dto.furColor,
+    description: dto.description,
+    photo,
+    presetId: dto.presetId,
+    createdAt: Date.parse(dto.createdAt),
+  };
+}
+
+function mapPlanet(dto: MyPlanet): CatPlanet {
+  return {
+    id: dto.id,
+    name: dto.name,
+    catId: dto.catId,
+    config: dto.config,
+    thumbnail: dto.thumbnailUrl,
+    createdAt: Date.parse(dto.createdAt),
+    updatedAt: Date.parse(dto.updatedAt),
+  };
+}
+
+/* ---------- client model → server DTO ---------- */
+
+function catPayload(cat: Cat) {
+  return {
+    name: cat.name,
+    type: cat.type,
+    breed: cat.breed,
+    gender: cat.gender,
+    birthday: cat.birthday,
+    personality: cat.personality,
+    furColor: cat.furColor,
+    description: cat.description,
+    presetId: cat.presetId,
+  };
+}
+
+/* ---------- public sync API ---------- */
+
+export async function pushCat(cat: Cat): Promise<void> {
+  await api(`/me/cats/${cat.id}`, { method: 'PUT', body: JSON.stringify(catPayload(cat)) });
+}
+
+export async function pushPlanet(planet: CatPlanet, thumbnailDataUrl?: string): Promise<void> {
+  await api(`/me/planets/${planet.id}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      name: planet.name,
+      catId: planet.catId,
+      config: planet.config,
+      ...(thumbnailDataUrl ? { thumbnailDataUrl } : {}),
+    }),
+  });
+}
+
+export async function removeCatFromServer(id: string): Promise<void> {
+  await api(`/me/cats/${id}`, { method: 'DELETE' });
+}
+
+export async function removePlanetFromServer(id: string): Promise<void> {
+  await api(`/me/planets/${id}`, { method: 'DELETE' });
+}
+
+export async function pushDisplayName(name: string): Promise<void> {
+  await api('/me', { method: 'PATCH', body: JSON.stringify({ displayName: name }) });
+}
+
+/**
+ * Boot-time sync: local-first merge.
+ * 1. ensure an anonymous session exists
+ * 2. pull server cats/planets
+ * 3. push anything created offline that the server has never seen
+ * 4. hydrate the local cache with the merged result
+ */
+export async function syncOnBoot(): Promise<{ ok: boolean }> {
+  try {
+    const store = useStore.getState();
+    const user = await ensureSession();
+    store.setUserName(user.displayName);
+
+    const server = await Promise.all([getMyCats(), getMyPlanets()]);
+    const serverCatIds = new Set(server[0].cats.map((c) => c.id));
+    const serverPlanetIds = new Set(server[1].planets.map((p) => p.id));
+
+    // push offline-created items the server has never seen
+    for (const local of store.cats) {
+      if (!serverCatIds.has(local.id)) await pushCat(local);
+    }
+    for (const local of store.planets) {
+      if (!serverPlanetIds.has(local.id)) await pushPlanet(local, local.thumbnail);
+    }
+
+    // hydrate: server truth + any local-only items kept for the session
+    const localOnlyCats = store.cats.filter((c) => !serverCatIds.has(c.id));
+    const localOnlyPlanets = store.planets.filter((p) => !serverPlanetIds.has(p.id));
+
+    // preserve local-only photos (photos stay device-side)
+    const photosById = new Map(store.cats.map((c) => [c.id, c.photo]));
+    const mergedCats: Cat[] = [
+      ...localOnlyCats,
+      ...server[0].cats.map((dto) => mapCat(dto, photosById.get(dto.id))),
+    ];
+    const mergedPlanets: CatPlanet[] = [
+      ...localOnlyPlanets,
+      ...server[1].planets.map(mapPlanet),
+    ];
+
+    useStore.setState({ cats: mergedCats, planets: mergedPlanets });
+    return { ok: true };
+  } catch (e) {
+    console.warn('[sync] boot sync failed — running in offline mode', e);
+    return { ok: false };
+  }
+}

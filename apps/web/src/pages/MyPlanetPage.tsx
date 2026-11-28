@@ -5,6 +5,7 @@ import { ShareDialog } from '../components/ShareDialog';
 import { THEMES } from '../data/themes';
 import { useI18n } from '../i18n';
 import { useStore, useUIStore, uid } from '../store/useStore';
+import { pushCat, pushPlanet } from '../api/sync';
 import { decodeSharedPlanet, readSharedCode } from '../lib/share';
 import {
   IconDownload,
@@ -96,20 +97,27 @@ export function MyPlanetPage() {
       if (cap && cap.time >= t0) thumbnail = cap.url;
     }
 
-    const pid = uid();
-    savePlanet({
-      id: pid,
+    const planet = {
+      id: uid(),
       name: shared.planetName,
       catId,
       config: shared.config,
       thumbnail,
-      origin: 'imported',
-      creator: shared.creator,
       createdAt: now,
       updatedAt: now,
-    });
+    };
+    savePlanet(planet);
+    pushCat({
+      id: catId,
+      type: 'virtual' as CatTypeId,
+      name: shared.catName,
+      personality: [],
+      presetId: shared.presetId,
+      createdAt: now,
+    }).catch(() => undefined);
+    pushPlanet(planet, thumbnail).catch(() => undefined);
     pushToast(t('share.imported'));
-    navigate(`/planet?id=${pid}`);
+    navigate(`/planet?id=${planet.id}`);
   };
 
   if (!config || !planetName) {

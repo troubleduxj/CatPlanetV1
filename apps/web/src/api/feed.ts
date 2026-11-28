@@ -1,0 +1,110 @@
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
+import type { FeedPlanet, FeedResponse, LikeResponse } from '@cat-planet/shared';
+import { api } from './client';
+import type { PlanetCardData } from '../components/PlanetCard';
+import type { ThemeId } from '../types';
+
+export interface FeedPage {
+  items: PlanetCardData[];
+  nextCursor?: string;
+}
+
+function toCard(p: FeedPlanet): PlanetCardData {
+  return {
+    id: p.id,
+    planetName: p.name,
+    catName: p.cat.name,
+    creator: p.creator.displayName,
+    config: p.config,
+    presetId: p.cat.presetId as PlanetCardData['presetId'],
+    likes: p.likeCount,
+    liked: p.likedByMe,
+  };
+}
+
+export type FeedSort = 'latest' | 'hot';
+
+async function fetchFeed(params: {
+  sort: FeedSort;
+  theme: ThemeId | 'all';
+  cursor?: string;
+}): Promise<FeedPage> {
+  const search = new URLSearchParams({ sort: params.sort, theme: params.theme });
+  if (params.cursor) search.set('cursor', params.cursor);
+  const res = await api<FeedResponse>(`/planets/feed?${search.toString()}`);
+  return { items: res.planets.map(toCard), nextCursor: res.nextCursor };
+}
+
+export function useFeed(sort: FeedSort, theme: ThemeId | 'all') {
+  return useInfiniteQuery({
+    queryKey: ['feed', sort, theme],
+    queryFn: ({ pageParam }) => fetchFeed({ sort, theme, cursor: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor,
+    staleTime: 30_000,
+  });
+}
+
+/** Flattens every cached feed page into one card list. */
+export function flattenFeed(
+  data:
+    | { pages: FeedPage[] }
+    | undefined,
+): PlanetCardData[] {
+  return data?.pages.flatMap((p) => p.items) ?? [];
+}
+
+/** Optimistic like/unlike — `like` is the TARGET state. Reconciles with the server. */
+export function useLikeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, like }: { id: string; like: boolean }): Promise<LikeResponse> =>
+      like
+        ? api<LikeResponse>(`/planets/${id}/like`, { method: 'POST' })
+        : api<LikeResponse>(`/planets/${id}/like`, { method: 'DELETE' }),
+    onMutate: async ({ id, like }) => {
+      queryClient.setQueriesData<{ pages: FeedPage[] }>({ queryKey: ['feed'] }, (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          pages: old.pages.map((page) => ({
+            ...page,
+            items: page.items.map((item) =>
+              item.id === id
+                ? {
+                    ...item,
+                    liked: like,
+                    likes: Math.max(0, item.likes + (like ? 1 : -1)),
+                  }
+                : item,
+            ),
+          })),
+        };
+      });
+    },
+    onSuccess: (data) => {
+      // server truth wins (handles races / dedup)
+      queryClient.setQueriesData<{ pages: FeedPage[] }>({ queryKey: ['feed'] }, (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          pages: old.pages.map((page) => ({
+            ...page,
+            items: page.items.map((item) =>
+              item.id === data.planetId
+                ? { ...item, liked: data.likedByMe, likes: data.likeCount }
+                : item,
+            ),
+          })),
+        };
+      });
+    },
+    onError: () => {
+      queryClient.invalidateQueries({ queryKey: ['feed'] });
+    },
+  });
+}

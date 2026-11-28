@@ -5,7 +5,8 @@ import { PlanetThumb } from '../components/PlanetCard';
 import { PlanetDetailModal, type DetailPayload } from '../components/PlanetDetailModal';
 import { THEMES } from '../data/themes';
 import { useI18n } from '../i18n';
-import { useStore, newPlanetConfig } from '../store/useStore';
+import { useStore } from '../store/useStore';
+import { removeCatFromServer, removePlanetFromServer } from '../api/sync';
 import { Modal } from '../components/ui/Modal';
 import {
   IconEdit,
@@ -236,6 +237,7 @@ export function CollectionPage() {
                 className="btn btn-danger"
                 onClick={() => {
                   deleteCat(targetCat.id);
+                  removeCatFromServer(targetCat.id).catch(() => undefined);
                   setConfirmDelete(null);
                 }}
               >
@@ -264,6 +266,7 @@ export function CollectionPage() {
                 className="btn btn-danger"
                 onClick={() => {
                   deletePlanet(targetPlanet.id);
+                  removePlanetFromServer(targetPlanet.id).catch(() => undefined);
                   setConfirmPlanetDelete(null);
                 }}
               >

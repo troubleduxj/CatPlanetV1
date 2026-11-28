@@ -197,6 +197,14 @@ export const en = {
   'explore.empty': 'No planets in this theme yet.',
   'explore.detail.cta': 'Create one like this',
   'explore.count': '{n} planets',
+  'explore.sort.latest': 'Latest',
+  'explore.sort.hot': 'Popular',
+  'explore.offline': 'Community unreachable',
+  'explore.offlineDesc': 'The server may be asleep. Check your connection and retry.',
+  'explore.retry': 'Retry',
+  'explore.emptyFeed': 'The universe is quiet',
+  'explore.emptyFeedDesc': 'No planets shared yet — be the first to publish one from the studio.',
+  'explore.loadMore': 'Load more planets',
   'explore.badge.own': 'My planet',
   'explore.badge.imported': 'Saved share',
   'explore.sharedCreator': 'A friend',
@@ -238,6 +246,7 @@ export const en = {
   'toast.linkCopied': 'Link copied to clipboard',
   'toast.photoError': 'Could not read that image',
   'toast.deleted': 'Deleted',
+  'toast.syncFailed': 'Saved locally — cloud sync failed',
 
   // profile
   'profile.title': 'Your profile',
