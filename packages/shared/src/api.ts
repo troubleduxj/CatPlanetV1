@@ -18,6 +18,11 @@ export const MyCatsResponseSchema = z.object({
 });
 export type MyCatsResponse = z.infer<typeof MyCatsResponseSchema>;
 
+/* ---------- visibility ---------- */
+
+export const VisibilitySchema = z.enum(['private', 'link', 'public']);
+export type Visibility = z.infer<typeof VisibilitySchema>;
+
 /* ---------- planets ---------- */
 
 /** A planet in the community feed. */
@@ -47,6 +52,8 @@ export const SavePlanetRequestSchema = z.object({
   /** must reference a cat owned by the caller */
   catId: z.string().min(1).max(40),
   config: PlanetConfigSchema,
+  /** defaults to private for new planets; omitted on update keeps current */
+  visibility: VisibilitySchema.optional(),
   /** base64 data URL captured client-side; server decodes into R2 */
   thumbnailDataUrl: z.string().max(400_000).optional(),
 });
@@ -63,11 +70,46 @@ export const MyPlanetSchema = z.object({
   name: z.string(),
   catId: z.string(),
   config: PlanetConfigSchema,
+  visibility: VisibilitySchema,
   thumbnailUrl: z.string().optional(),
   likeCount: z.number().int().min(0),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
+
+/** PATCH /me/planets/:id/visibility */
+export const UpdateVisibilityRequestSchema = z.object({
+  visibility: VisibilitySchema,
+});
+export type UpdateVisibilityRequest = z.infer<typeof UpdateVisibilityRequestSchema>;
+
+/* ---------- comments ---------- */
+
+export const CommentSchema = z.object({
+  id: z.string(),
+  body: z.string(),
+  createdAt: z.string(),
+  deleted: z.boolean(),
+  author: z.object({
+    id: z.string(),
+    displayName: z.string(),
+    handle: z.string().nullable(),
+  }),
+  /** viewer may soft-delete this comment (author or planet owner) */
+  canDelete: z.boolean(),
+});
+export type Comment = z.infer<typeof CommentSchema>;
+
+export const CommentsResponseSchema = z.object({
+  comments: z.array(CommentSchema),
+  nextCursor: z.string().optional(),
+});
+export type CommentsResponse = z.infer<typeof CommentsResponseSchema>;
+
+export const CreateCommentRequestSchema = z.object({
+  body: z.string().min(1).max(500),
+});
+export type CreateCommentRequest = z.infer<typeof CreateCommentRequestSchema>;
 export type MyPlanet = z.infer<typeof MyPlanetSchema>;
 
 export const MyPlanetsResponseSchema = z.object({

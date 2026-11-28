@@ -62,11 +62,15 @@ export interface PlanetConfig {
   decorations: DecorationId[];
 }
 
+export type Visibility = 'private' | 'link' | 'public';
+
 export interface CatPlanet {
   id: string;
   name: string;
   catId: string;
   config: PlanetConfig;
+  /** private by default for new planets; public planets join the community feed */
+  visibility: Visibility;
   /** real 3D capture captured at save time (data URL); cards prefer this */
   thumbnail?: string;
   /** 'own' = created in studio, 'imported' = saved from a shared link; absent = official sample */

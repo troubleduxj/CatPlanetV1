@@ -25,6 +25,7 @@ function makePlanet(id: string, catId: string): CatPlanet {
       building: 'cottage',
       decorations: ['trees'],
     },
+    visibility: 'public',
     createdAt: Date.now(),
     updatedAt: Date.now(),
   };

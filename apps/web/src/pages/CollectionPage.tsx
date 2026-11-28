@@ -169,6 +169,11 @@ export function CollectionPage() {
                           presetId={c?.presetId ?? 'orange-tabby'}
                           thumbUrl={p.thumbnail}
                         />
+                        {p.visibility && p.visibility !== 'public' && (
+                          <span className="visibility-badge">
+                            {t(p.visibility === 'private' ? 'share.vis.private' : 'share.vis.link')}
+                          </span>
+                        )}
                       </div>
                       <div className="planet-card-body">
                         <div className="planet-card-title">

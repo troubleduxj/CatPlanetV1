@@ -5,6 +5,7 @@ import { PlanetScene } from '../three/PlanetScene';
 import { CatAvatar } from './CatAvatar';
 import { THEMES } from '../data/themes';
 import { useI18n } from '../i18n';
+import { CommentsPanel } from './CommentsPanel';
 import { IconHeart } from './ui/Icons';
 import type { PlanetConfig, PresetId } from '../types';
 
@@ -112,6 +113,8 @@ export function PlanetDetailModal({
                 </div>
               )}
             </div>
+
+            {!data.origin && <CommentsPanel planetId={data.id} compact />}
 
             <div className="stack mt-1" style={{ gap: 10 }}>
               {data.creator && onLike && (

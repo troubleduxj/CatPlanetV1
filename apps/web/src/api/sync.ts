@@ -28,6 +28,7 @@ function mapPlanet(dto: MyPlanet): CatPlanet {
     name: dto.name,
     catId: dto.catId,
     config: dto.config,
+    visibility: dto.visibility,
     thumbnail: dto.thumbnailUrl,
     createdAt: Date.parse(dto.createdAt),
     updatedAt: Date.parse(dto.updatedAt),
@@ -63,8 +64,17 @@ export async function pushPlanet(planet: CatPlanet, thumbnailDataUrl?: string): 
       name: planet.name,
       catId: planet.catId,
       config: planet.config,
+      // legacy local planets pre-date the visibility model — they were public
+      visibility: planet.visibility ?? 'public',
       ...(thumbnailDataUrl ? { thumbnailDataUrl } : {}),
     }),
+  });
+}
+
+export async function setPlanetVisibility(id: string, visibility: CatPlanet['visibility']): Promise<void> {
+  await api(`/me/planets/${id}/visibility`, {
+    method: 'PATCH',
+    body: JSON.stringify({ visibility }),
   });
 }
 
@@ -98,12 +108,26 @@ export async function syncOnBoot(): Promise<{ ok: boolean }> {
     const serverCatIds = new Set(server[0].cats.map((c) => c.id));
     const serverPlanetIds = new Set(server[1].planets.map((p) => p.id));
 
-    // push offline-created items the server has never seen
+    // push offline-created items the server has never seen.
+    // per-item tolerance: one failure (e.g. id already owned by another
+    // account on this device) must never abort the whole merge.
     for (const local of store.cats) {
-      if (!serverCatIds.has(local.id)) await pushCat(local);
+      if (!serverCatIds.has(local.id)) {
+        try {
+          await pushCat(local);
+        } catch (e) {
+          console.warn('[sync] cat push skipped', local.id, e);
+        }
+      }
     }
     for (const local of store.planets) {
-      if (!serverPlanetIds.has(local.id)) await pushPlanet(local, local.thumbnail);
+      if (!serverPlanetIds.has(local.id)) {
+        try {
+          await pushPlanet(local, local.thumbnail);
+        } catch (e) {
+          console.warn('[sync] planet push skipped', local.id, e);
+        }
+      }
     }
 
     // hydrate: server truth + any local-only items kept for the session
@@ -119,7 +143,7 @@ export async function syncOnBoot(): Promise<{ ok: boolean }> {
     const mergedPlanets: CatPlanet[] = [
       ...localOnlyPlanets,
       ...server[1].planets.map(mapPlanet),
-    ];
+    ].map((p) => ({ ...p, visibility: p.visibility ?? 'public' }));
 
     useStore.setState({ cats: mergedCats, planets: mergedPlanets });
     return { ok: true };

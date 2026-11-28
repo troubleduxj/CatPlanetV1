@@ -21,7 +21,7 @@ pnpm typecheck      # 全工作区类型检查
 
 ## 路线图
 
-V2 进行中（docs/V2-DESIGN.md）：M6 身份体系 ✅
+V2 进行中（docs/V2-DESIGN.md）：M6 身份体系 ✅ · M7 评论+可见性 ✅
 
 - [x] M1 工作区搭建 + 前端迁入 + shared 契约包
 - [x] M2 API 骨架（Hono + D1 + 匿名 token）

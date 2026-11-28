@@ -278,6 +278,27 @@ export const zh: Record<TranslationKey, string> = {
   'login.error.rateLimited': '尝试次数过多——请稍等一分钟再试。',
   'login.error.generic': '出了点问题，请重试。',
 
+  // share visibility
+  'share.visibility': '可见性',
+  'share.vis.private': '私密',
+  'share.vis.link': '仅链接',
+  'share.vis.public': '公开',
+  'share.vis.privateDesc': '只有你能看到这颗星球。',
+  'share.vis.linkDesc': '任何拿到链接的人可以访问，但不会出现在探索页。',
+  'share.vis.publicDesc': '出现在探索页和你的个人主页，注册用户可以留言。',
+  'share.privateHint': '将可见性设为「仅链接」或「公开」后即可获得分享链接。',
+  'comments.title': '留言',
+  'comments.placeholder': '为这个小世界写下一段话……',
+  'comments.send': '发送',
+  'comments.empty': '还没有留言。为后来的访客写点什么吧。',
+  'comments.deleted': '已删除',
+  'comments.upgradeDesc': '留言仅对注册会员开放，为了守护这里的安静。',
+  'comments.upgradeCta': '注册后留言',
+  'comments.viewAll': '查看全部 >',
+  'comments.error.rate': '今天已经写了很多——明天再来看看吧。',
+  'comments.error.generic': '留言没有发送成功，请重试。',
+  'planet.comments': '留言',
+
   // settings
   'settings.title': '设置',
   'settings.account': '账号',

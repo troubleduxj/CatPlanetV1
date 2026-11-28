@@ -17,6 +17,7 @@ import type {
   ThemeId,
   TimeOfDay,
   TranslationKey,
+  Visibility,
 } from '../types';
 
 const THEME_IDS: ThemeId[] = ['forest', 'ocean', 'sakura', 'snow', 'galaxy', 'dream'];
@@ -75,6 +76,7 @@ export function StudioPage() {
     }
     return base;
   });
+  const [visibility, setVisibility] = useState<Visibility>(editing?.visibility ?? 'private');
   const [autoRotate, setAutoRotate] = useState(true);
   const [envIntensity, setEnvIntensity] = useState(1);
   const resetRef = useRef<PlanetSceneHandle | null>(null);
@@ -152,6 +154,7 @@ export function StudioPage() {
       name: finalName,
       catId: cat.id,
       config,
+      visibility: editing?.visibility ?? visibility,
       thumbnail: thumbnail ?? editing?.thumbnail,
       origin: editing?.origin ?? 'own',
       creator: editing?.creator,
@@ -160,7 +163,7 @@ export function StudioPage() {
     };
     savePlanet(planet);
     try {
-      await pushPlanet(planet, thumbnail ?? undefined);
+      await pushPlanet({ ...planet, visibility: editing?.visibility ?? visibility }, thumbnail ?? undefined);
     } catch {
       useUIStore.getState().pushToast(`@toast.syncFailed`);
     }
@@ -409,6 +412,23 @@ export function StudioPage() {
                   </button>
                 ))}
               </div>
+            </div>
+
+            {/* visibility */}
+            <div className="control-group">
+              <span className="control-label">{t('share.visibility')}</span>
+              <div className="segmented">
+                {(['private', 'link', 'public'] as Visibility[]).map((v) => (
+                  <button
+                    key={v}
+                    className={visibility === v ? 'active' : ''}
+                    onClick={() => setVisibility(v)}
+                  >
+                    {t(`share.vis.${v}`)}
+                  </button>
+                ))}
+              </div>
+              <span className="faint small">{t(`share.vis.${visibility}Desc`)}</span>
             </div>
 
             {/* camera */}

@@ -276,6 +276,27 @@ export const en = {
   'login.error.rateLimited': 'Too many attempts — wait a minute and try again.',
   'login.error.generic': 'Something went wrong. Please try again.',
 
+  // share visibility
+  'share.visibility': 'Visibility',
+  'share.vis.private': 'Private',
+  'share.vis.link': 'Link only',
+  'share.vis.public': 'Public',
+  'share.vis.privateDesc': 'Only you can see this planet.',
+  'share.vis.linkDesc': 'Anyone with the link can visit - it will not appear in Explore.',
+  'share.vis.publicDesc': 'Shown in Explore and on your profile. Comments open to registered users.',
+  'share.privateHint': 'Set visibility to Link only or Public to get a shareable link.',
+  'comments.title': 'Messages',
+  'comments.placeholder': 'Say something about this little world...',
+  'comments.send': 'Send',
+  'comments.empty': 'No messages yet. Say something for the ones who visit later.',
+  'comments.deleted': 'Deleted',
+  'comments.upgradeDesc': 'Comments are open to registered members to keep this space gentle.',
+  'comments.upgradeCta': 'Create account to comment',
+  'comments.viewAll': 'View all >',
+  'comments.error.rate': 'You have written a lot today - come back tomorrow.',
+  'comments.error.generic': 'Could not send the message. Please try again.',
+  'planet.comments': 'Messages',
+
   // settings
   'settings.title': 'Settings',
   'settings.account': 'Account',

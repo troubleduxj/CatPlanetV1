@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PlanetScene } from '../three/PlanetScene';
 import { ShareDialog } from '../components/ShareDialog';
+import { CommentsPanel } from '../components/CommentsPanel';
+import { IconX } from '../components/ui/Icons';
 import { THEMES } from '../data/themes';
 import { useI18n } from '../i18n';
 import { useStore, useUIStore, uid } from '../store/useStore';
@@ -35,6 +37,7 @@ export function MyPlanetPage() {
   const pushToast = useUIStore((s) => s.pushToast);
   const requestCapture = useUIStore((s) => s.requestCapture);
   const [shareOpen, setShareOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const sceneRef = useRef<PlanetSceneHandle | null>(null);
@@ -102,6 +105,7 @@ export function MyPlanetPage() {
       name: shared.planetName,
       catId,
       config: shared.config,
+      visibility: 'link' as const,
       thumbnail,
       createdAt: now,
       updatedAt: now,
@@ -228,6 +232,17 @@ export function MyPlanetPage() {
               >
                 <IconReset />
               </button>
+              {planet?.visibility === 'public' && (
+                <button
+                  className="icon-btn"
+                  onClick={() => setCommentsOpen((v) => !v)}
+                  title={t('planet.comments')}
+                >
+                  <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 12c0 4-3.6 7-8 7-1 0-2-.15-2.9-.45L4 20l1.2-3.3C4.1 15.5 3 14 3 12c0-4 3.6-7 8-7s9 3 9 7z" />
+                  </svg>
+                </button>
+              )}
               <button
                 className="icon-btn"
                 onClick={toggleFullscreen}
@@ -267,10 +282,30 @@ export function MyPlanetPage() {
             </div>
           </div>
         </div>
+
+        {commentsOpen && planet?.visibility === 'public' && (
+          <div className="comments-drawer">
+            <button
+              className="icon-btn"
+              style={{ position: 'absolute', top: 70, right: 18 }}
+              onClick={() => setCommentsOpen(false)}
+              aria-label={t('common.close')}
+            >
+              <IconX />
+            </button>
+            <CommentsPanel planetId={planet!.id} />
+          </div>
+        )}
       </div>
 
-      {shareOpen && config && (
+
+      {shareOpen && config && planet && (
         <ShareDialog
+          planetId={planet.id}
+          visibility={planet.visibility ?? 'private'}
+          onVisibilityChange={(v) => {
+            useStore.getState().savePlanet({ ...planet, visibility: v });
+          }}
           planetName={planetName}
           catName={catName ?? 'Cat'}
           presetId={presetId}

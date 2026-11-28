@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { and, eq } from 'drizzle-orm';
-import { SavePlanetRequestSchema } from '@cat-planet/shared';
+import { SavePlanetRequestSchema, UpdateVisibilityRequestSchema } from '@cat-planet/shared';
 import { requireUser } from '../auth';
 import { createDb } from '../db';
 import { cats, planets } from '../db/schema';
@@ -23,6 +23,7 @@ export const myPlanetsRoute = new Hono<AppEnv>()
         name: r.name,
         catId: r.catId,
         config: JSON.parse(r.config),
+        visibility: (r.visibility as 'private' | 'link' | 'public') ?? 'private',
         thumbnailUrl: thumbnailUrl(r.thumbnailKey, c.req.url),
         likeCount: r.likeCount,
         createdAt: new Date(r.createdAt).toISOString(),
@@ -70,6 +71,8 @@ export const myPlanetsRoute = new Hono<AppEnv>()
       catId: body.catId,
       config: JSON.stringify(body.config),
       thumbnailKey,
+      // omitted on update keeps the current value; new rows default private
+      visibility: body.visibility ?? existing?.visibility ?? 'private',
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     };
@@ -82,6 +85,23 @@ export const myPlanetsRoute = new Hono<AppEnv>()
 
     return c.json({ id, thumbnailUrl: thumbnailUrl(thumbnailKey, c.req.url) });
   })
+  .patch(
+    '/:id/visibility',
+    zValidator('json', UpdateVisibilityRequestSchema),
+    async (c) => {
+      const userId = c.get('userId');
+      const id = c.req.param('id');
+      const { visibility } = c.req.valid('json');
+      const db = createDb(c.env);
+      const res = await db
+        .update(planets)
+        .set({ visibility, updatedAt: Date.now() })
+        .where(and(eq(planets.id, id), eq(planets.userId, userId)))
+        .run();
+      if ((res.meta.changes ?? 0) === 0) return c.json({ error: 'not_found' }, 404);
+      return c.json({ id, visibility });
+    },
+  )
   .delete('/:id', async (c) => {
     const userId = c.get('userId');
     const id = c.req.param('id');

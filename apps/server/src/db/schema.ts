@@ -1,4 +1,4 @@
-import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 /**
  * Anonymous-first identity: a user row is created on first /session call.
@@ -51,10 +51,30 @@ export const planets = sqliteTable('planets', {
   config: text('config').notNull(),
   /** R2 object key of the rendered thumbnail (nullable for legacy rows) */
   thumbnailKey: text('thumbnail_key'),
+  /** private | link | public — existing rows backfilled to public */
+  visibility: text('visibility').notNull().default('private'),
   likeCount: integer('like_count').notNull().default(0),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
 });
+
+export const comments = sqliteTable(
+  'comments',
+  {
+    id: text('id').primaryKey(),
+    planetId: text('planet_id')
+      .notNull()
+      .references(() => planets.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    body: text('body').notNull(),
+    createdAt: integer('created_at').notNull(),
+    /** soft delete: row stays as a tombstone "已删除" placeholder */
+    deletedAt: integer('deleted_at'),
+  },
+  (t) => [index('idx_comments_planet').on(t.planetId, t.createdAt)],
+);
 
 export const likes = sqliteTable(
   'likes',

@@ -1,5 +1,6 @@
 import type { SessionUser } from '@cat-planet/shared';
 import { api, clearToken, ensureSession } from './client';
+import { syncOnBoot } from './sync';
 import { useStore } from '../store/useStore';
 
 /**
@@ -12,6 +13,7 @@ export async function register(email: string, password: string, displayName?: st
   });
   localStorage.setItem('cat-planet-token', res.token);
   useStore.getState().setSessionUser(res.user);
+  await syncOnBoot();
   return res.user;
 }
 
@@ -22,6 +24,7 @@ export async function login(email: string, password: string): Promise<SessionUse
   });
   localStorage.setItem('cat-planet-token', res.token);
   useStore.getState().setSessionUser(res.user);
+  await syncOnBoot();
   return res.user;
 }
 
@@ -32,6 +35,7 @@ export async function linkEmail(email: string, password: string): Promise<Sessio
     body: JSON.stringify({ email, password }),
   });
   useStore.getState().setSessionUser(res);
+  await syncOnBoot();
   return res;
 }
 
