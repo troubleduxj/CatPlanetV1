@@ -1,0 +1,25 @@
+{
+  "name": "@cat-planet/server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@cat-planet/shared": "workspace:*",
+    "@hono/zod-validator": "^0.4.3",
+    "drizzle-orm": "^0.44.0",
+    "hono": "^4.9.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250914.0",
+    "drizzle-kit": "^0.31.0",
+    "typescript": "~5.8.0",
+    "wrangler": "^4.40.0"
+  }
+}

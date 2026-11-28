@@ -1,0 +1,61 @@
+import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+
+/**
+ * Anonymous-first identity: a user row is created on first /session call.
+ * Email/OAuth can attach to the same row later without a migration of planets.
+ */
+export const users = sqliteTable('users', {
+  id: text('id').primaryKey(),
+  displayName: text('display_name').notNull(),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const cats = sqliteTable('cats', {
+  id: text('id').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  type: text('type').notNull().default('virtual'),
+  breed: text('breed'),
+  gender: text('gender'),
+  birthday: text('birthday'),
+  /** JSON string array of personality keys */
+  personality: text('personality').notNull().default('[]'),
+  furColor: text('fur_color'),
+  description: text('description'),
+  presetId: text('preset_id').notNull(),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const planets = sqliteTable('planets', {
+  id: text('id').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  catId: text('cat_id')
+    .notNull()
+    .references(() => cats.id, { onDelete: 'cascade' }),
+  /** JSON string of the deterministic PlanetConfig (~1KB) */
+  config: text('config').notNull(),
+  /** R2 object key of the rendered thumbnail (nullable for legacy rows) */
+  thumbnailKey: text('thumbnail_key'),
+  likeCount: integer('like_count').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const likes = sqliteTable(
+  'likes',
+  {
+    planetId: text('planet_id')
+      .notNull()
+      .references(() => planets.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.planetId, t.userId] })],
+);

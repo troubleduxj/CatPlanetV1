@@ -61,6 +61,11 @@ export type FeedResponse = z.infer<typeof FeedResponseSchema>;
 /* ---------- session ---------- */
 
 /** POST /session — bootstrap an anonymous identity. */
+export const SessionBootstrapSchema = z.object({
+  displayName: z.string().min(1).max(30).optional(),
+});
+export type SessionBootstrap = z.infer<typeof SessionBootstrapSchema>;
+
 export const SessionResponseSchema = z.object({
   token: z.string(),
   user: z.object({
