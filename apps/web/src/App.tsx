@@ -14,6 +14,8 @@ const StudioPage = lazy(() => import('./pages/StudioPage').then((m) => ({ defaul
 const MyPlanetPage = lazy(() => import('./pages/MyPlanetPage').then((m) => ({ default: m.MyPlanetPage })));
 const ExplorePage = lazy(() => import('./pages/ExplorePage').then((m) => ({ default: m.ExplorePage })));
 const CollectionPage = lazy(() => import('./pages/CollectionPage').then((m) => ({ default: m.CollectionPage })));
+const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
 function Footer() {
   const { t } = useI18n();
@@ -57,6 +59,8 @@ export default function App() {
             <Route path="/planet" element={<MyPlanetPage />} />
             <Route path="/explore" element={<ExplorePage />} />
             <Route path="/collection" element={<CollectionPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<LandingPage />} />
           </Routes>
         </Suspense>

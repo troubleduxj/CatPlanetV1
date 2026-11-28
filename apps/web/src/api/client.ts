@@ -1,4 +1,9 @@
-import type { MyCatsResponse, MyPlanetsResponse, SessionResponse } from '@cat-planet/shared';
+import type {
+  MyCatsResponse,
+  MyPlanetsResponse,
+  SessionResponse,
+  SessionUser,
+} from '@cat-planet/shared';
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8787';
 const TOKEN_KEY = 'cat-planet-token';
@@ -13,6 +18,10 @@ export class ApiError extends Error {
 
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
+}
+
+export function clearToken(): void {
+  localStorage.removeItem(TOKEN_KEY);
 }
 
 async function rawFetch<T>(path: string, init: RequestInit): Promise<T> {
@@ -44,7 +53,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 /** Anonymous identity bootstrap — called on boot and after any 401. */
-export async function ensureSession(): Promise<{ id: string; displayName: string }> {
+export async function ensureSession(): Promise<SessionUser> {
   const res = await rawFetch<SessionResponse>('/session', {
     method: 'POST',
     body: JSON.stringify({}),

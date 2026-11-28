@@ -92,7 +92,7 @@ export const FeedResponseSchema = z.object({
 });
 export type FeedResponse = z.infer<typeof FeedResponseSchema>;
 
-/* ---------- session ---------- */
+/* ---------- session & identity ---------- */
 
 /** POST /session — bootstrap an anonymous identity. */
 export const SessionBootstrapSchema = z.object({
@@ -100,19 +100,63 @@ export const SessionBootstrapSchema = z.object({
 });
 export type SessionBootstrap = z.infer<typeof SessionBootstrapSchema>;
 
+/** The identity attached to a session token. */
+export const SessionUserSchema = z.object({
+  id: z.string(),
+  displayName: z.string(),
+  createdAt: z.string(),
+  /** null for anonymous accounts */
+  email: z.string().nullable(),
+  /** null until the user claims a profile address */
+  handle: z.string().nullable(),
+  /** true once the account has an email credential */
+  registered: z.boolean(),
+  /** handle may be changed exactly once */
+  handleChanged: z.boolean(),
+});
+export type SessionUser = z.infer<typeof SessionUserSchema>;
+
 export const SessionResponseSchema = z.object({
   token: z.string(),
-  user: z.object({
-    id: z.string(),
-    displayName: z.string(),
-    createdAt: z.string(),
-  }),
+  user: SessionUserSchema,
 });
 export type SessionResponse = z.infer<typeof SessionResponseSchema>;
 
-/** PATCH /me — update display name. */
+/** POST /session/register — create a registered account. */
+export const RegisterRequestSchema = z.object({
+  email: z.string().email().max(120),
+  password: z.string().min(8).max(100),
+  displayName: z.string().min(1).max(30).optional(),
+});
+export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
+
+/** POST /session/login */
+export const LoginRequestSchema = z.object({
+  email: z.string().email().max(120),
+  password: z.string().min(8).max(100),
+});
+export type LoginRequest = z.infer<typeof LoginRequestSchema>;
+
+/** POST /me/link-email — upgrade an anonymous account in place. */
+export const LinkEmailRequestSchema = z.object({
+  email: z.string().email().max(120),
+  password: z.string().min(8).max(100),
+});
+export type LinkEmailRequest = z.infer<typeof LinkEmailRequestSchema>;
+
+/** PATCH /me/handle — claim or change the profile address (once). */
+export const UpdateHandleRequestSchema = z.object({
+  handle: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]{2,29}$/)
+    .refine((v) => !/--/.test(v), 'no consecutive dashes'),
+});
+export type UpdateHandleRequest = z.infer<typeof UpdateHandleRequestSchema>;
+
+/** PATCH /me — update display name and/or bio. */
 export const UpdateMeRequestSchema = z.object({
-  displayName: z.string().min(1).max(30),
+  displayName: z.string().min(1).max(30).optional(),
+  bio: z.string().max(200).optional(),
 });
 export type UpdateMeRequest = z.infer<typeof UpdateMeRequestSchema>;
 

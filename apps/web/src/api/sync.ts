@@ -92,6 +92,7 @@ export async function syncOnBoot(): Promise<{ ok: boolean }> {
     const store = useStore.getState();
     const user = await ensureSession();
     store.setUserName(user.displayName);
+    store.setSessionUser(user);
 
     const server = await Promise.all([getMyCats(), getMyPlanets()]);
     const serverCatIds = new Set(server[0].cats.map((c) => c.id));

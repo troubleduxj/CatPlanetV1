@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { THEMES } from '../data/themes';
+import type { SessionUser } from '@cat-planet/shared';
 import type { Cat, CatPlanet, Lang, PlanetConfig, PresetId } from '../types';
 
 export interface Toast {
@@ -15,6 +16,12 @@ interface AppState {
   cats: Cat[];
   planets: CatPlanet[];
   draft: Partial<Cat> | null;
+  /** identity attached to the current token (not persisted; refreshed on boot) */
+  sessionUser: SessionUser | null;
+
+  setSessionUser: (u: SessionUser | null) => void;
+  /** sign out: token cleared by caller; local cache wiped (data lives in cloud) */
+  logout: () => void;
 
   setLang: (l: Lang) => void;
   setUserName: (n: string) => void;
@@ -36,9 +43,14 @@ export const useStore = create<AppState>()(
       planets: [],
       draft: null,
 
+      sessionUser: null,
+
       setLang: (l) => set({ lang: l }),
       setUserName: (n) => set({ userName: n }),
       setDraft: (d) => set({ draft: d }),
+      setSessionUser: (u) => set({ sessionUser: u }),
+      /** sign out: token cleared by caller; local cache wiped (data lives in cloud) */
+      logout: () => set({ sessionUser: null, cats: [], planets: [], draft: null }),
       addCat: (cat) => set((s) => ({ cats: [...s.cats, cat] })),
       deleteCat: (id) =>
         set((s) => ({

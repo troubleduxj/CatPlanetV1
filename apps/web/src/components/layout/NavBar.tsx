@@ -134,11 +134,10 @@ export function NavBar() {
                   className="btn btn-ghost w-full mt-2"
                   onClick={() => {
                     setProfileOpen(false);
-                    navigate('/collection');
+                    navigate('/settings');
                   }}
                 >
-                  <IconLayers />
-                  {t('nav.collection')}
+                  {t('settings.title')}
                 </button>
               </div>
             )}

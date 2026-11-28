@@ -8,6 +8,16 @@ export const users = sqliteTable('users', {
   id: text('id').primaryKey(),
   displayName: text('display_name').notNull(),
   createdAt: integer('created_at').notNull(),
+  /** null for anonymous accounts; unique when present */
+  email: text('email').unique(),
+  /** PBKDF2 hash; null for anonymous accounts */
+  passwordHash: text('password_hash'),
+  /** public profile address (/u/:handle); unique when present */
+  handle: text('handle').unique(),
+  /** public short bio (≤200 chars) */
+  bio: text('bio'),
+  /** handle may be changed exactly once */
+  handleChanged: integer('handle_changed').notNull().default(0),
 });
 
 export const cats = sqliteTable('cats', {
