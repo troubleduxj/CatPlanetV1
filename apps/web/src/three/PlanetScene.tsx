@@ -10,6 +10,7 @@ import { Building } from './Buildings';
 import { Cat } from './CatModel';
 import { Atmosphere } from './Effects';
 import { getPlanetData, PLANET_RADIUS } from './planetData';
+import { exportObjectToGlb } from './glbExporter';
 import { useGraphicsQuality, type GraphicsQuality } from './graphicsQuality';
 import { TIME_OF_DAY, LIGHTING_MOODS } from '../data/themes';
 import { useUIStore } from '../store/useStore';
@@ -165,14 +166,19 @@ function CaptureHelper({ captureId }: { captureId: string }) {
 
 /* ---------- gentle whole-planet hover bob (never touches the camera) ---------- */
 
-function PlanetBob({ children }: { children: React.ReactNode }) {
-  const ref = useRef<THREE.Group>(null);
+function PlanetBob({
+  children,
+  groupRef,
+}: {
+  children: React.ReactNode;
+  groupRef: React.RefObject<THREE.Group | null>;
+}) {
   useFrame(({ clock }) => {
-    if (ref.current) {
-      ref.current.position.y = Math.sin(clock.elapsedTime * 0.72) * 0.12;
+    if (groupRef.current) {
+      groupRef.current.position.y = Math.sin(clock.elapsedTime * 0.72) * 0.12;
     }
   });
-  return <group ref={ref}>{children}</group>;
+  return <group ref={groupRef}>{children}</group>;
 }
 
 /* ---------- hero composition: shift planet right of center on wide screens ---------- */
@@ -252,6 +258,7 @@ export interface PlanetSceneHandle {
   reset: () => void;
   zoomBy: (factor: number) => void;
   setCameraPreset: (preset: CameraPresetId) => void;
+  exportGlb: (planetName: string) => Promise<void>;
 }
 
 export function PlanetScene({
@@ -280,6 +287,7 @@ export function PlanetScene({
   heroOffset?: boolean;
 }) {
   const controlsRef = useRef<OrbitControlsImpl>(null);
+  const planetGroupRef = useRef<THREE.Group | null>(null);
   const configRef = useRef(config);
   configRef.current = config;
   const transitionRef = useRef({
@@ -349,6 +357,10 @@ export function PlanetScene({
         };
       }
     },
+    exportGlb: async (planetName: string) => {
+      if (!planetGroupRef.current) throw new Error('scene_not_ready');
+      await exportObjectToGlb(planetGroupRef.current, planetName);
+    },
   };
 
   useEffect(() => {
@@ -376,7 +388,7 @@ export function PlanetScene({
       >
         <Suspense fallback={null}>
           <SceneEnvironment config={config} envIntensity={envIntensity} quality={quality} />
-          <PlanetBob>
+          <PlanetBob groupRef={planetGroupRef}>
             <PlanetMesh config={config} />
             <ScatterProps config={config} nightGlow={config.timeOfDay === 'night' ? 1 : config.timeOfDay === 'dusk' ? 0.6 : 0.2} />
             <Building config={config} />

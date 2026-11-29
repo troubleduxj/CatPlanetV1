@@ -147,3 +147,26 @@ export const UserProfileSchema = z.object({
   createdAt: z.string(),
 });
 export type UserProfile = z.infer<typeof UserProfileSchema>;
+
+/* ---------- offline archive documents ---------- */
+
+export const CatArchiveSchema = z.object({
+  schema: z.literal('cat-planet/cat-model'),
+  version: z.literal('1.0'),
+  exportedAt: z.string(),
+  cat: CatProfileSchema,
+});
+export type CatArchiveDocument = z.infer<typeof CatArchiveSchema>;
+
+export const PlanetArchiveSchema = z.object({
+  schema: z.literal('cat-planet/planet-model'),
+  version: z.literal('1.0'),
+  exportedAt: z.string(),
+  planet: z.object({
+    name: z.string().min(1).max(60),
+    creator: z.string().max(40).optional(),
+    cat: CatProfileSchema,
+    config: PlanetConfigSchema,
+  }),
+});
+export type PlanetArchiveDocument = z.infer<typeof PlanetArchiveSchema>;

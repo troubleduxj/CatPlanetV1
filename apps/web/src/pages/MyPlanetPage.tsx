@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PlanetScene } from '../three/PlanetScene';
 import { ShareDialog } from '../components/ShareDialog';
 import { PostcardModal } from '../components/PostcardModal';
+import { ModelTransferModal } from '../components/ModelTransferModal';
 import { CommentsPanel } from '../components/CommentsPanel';
 import { PlanetSoundscapeEngine } from '../lib/soundscape';
 import { THEMES } from '../data/themes';
@@ -11,6 +12,7 @@ import { useStore, useUIStore, uid } from '../store/useStore';
 import { pushCat, pushPlanet } from '../api/sync';
 import { decodeSharedPlanet, readSharedCode } from '../lib/share';
 import {
+  IconBox,
   IconDownload,
   IconEdit,
   IconEye,
@@ -45,6 +47,7 @@ export function MyPlanetPage() {
   const pushToast = useUIStore((s) => s.pushToast);
   const requestCapture = useUIStore((s) => s.requestCapture);
   const [shareOpen, setShareOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
   const [postcardSnapshot, setPostcardSnapshot] = useState<string | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
@@ -376,6 +379,10 @@ export function MyPlanetPage() {
                 <IconPostcard />
                 {t('planet.postcard')}
               </button>
+              <button className="btn btn-ghost" onClick={() => setTransferOpen(true)}>
+                <IconBox />
+                {t('planet.export3d')}
+              </button>
               <button className="btn btn-ghost" onClick={() => setShareOpen(true)}>
                 <IconShare />
                 {t('planet.share')}
@@ -460,6 +467,61 @@ export function MyPlanetPage() {
             pushToast(t('toast.screenshot'));
           }}
           onClose={() => setPostcardSnapshot(null)}
+        />
+      )}
+
+      {transferOpen && config && planetName && (
+        <ModelTransferModal
+          planetName={planetName}
+          config={config}
+          cat={cat}
+          creator={shared?.creator || userName || undefined}
+          onExportGlb={async () => {
+            await sceneRef.current?.exportGlb(planetName);
+            pushToast(t('transfer.glbSaved'));
+          }}
+          onImport={(res) => {
+            const now = Date.now();
+            const newCatId = uid();
+            const importedCat = {
+              id: newCatId,
+              type: res.cat.type,
+              name: res.cat.name,
+              breed: res.cat.breed,
+              gender: res.cat.gender,
+              birthday: res.cat.birthday,
+              personality: res.cat.personality ?? [],
+              furColor: res.cat.furColor,
+              description: res.cat.description,
+              presetId: res.cat.presetId,
+              morph: res.cat.morph,
+              createdAt: now,
+            };
+            addCat(importedCat);
+            pushCat(importedCat).catch(() => undefined);
+
+            if (res.kind === 'planet') {
+              const importedPlanet = {
+                id: uid(),
+                name: res.planetName,
+                catId: newCatId,
+                config: res.config,
+                visibility: 'private' as const,
+                origin: 'imported' as const,
+                creator: res.creator,
+                createdAt: now,
+                updatedAt: now,
+              };
+              savePlanet(importedPlanet);
+              pushPlanet(importedPlanet).catch(() => undefined);
+              pushToast(t('transfer.importedPlanet'));
+              navigate(`/planet?id=${importedPlanet.id}`);
+            } else {
+              pushToast(t('transfer.importedCat'));
+              navigate(`/studio?cat=${newCatId}`);
+            }
+          }}
+          onClose={() => setTransferOpen(false)}
         />
       )}
 

@@ -21,6 +21,8 @@ export interface DeviceSignals {
   coarsePointer?: boolean;
   /** True when user prefers reduced motion */
   prefersReducedMotion?: boolean;
+  /** True when WebGL reports a software rasterizer (SwiftShader / llvmpipe) */
+  softwareGl?: boolean;
 }
 
 const PROFILES: Record<GraphicsTier, GraphicsQuality> = {
@@ -66,7 +68,7 @@ export function detectGraphicsQuality(signals: DeviceSignals): GraphicsQuality {
     signals.hardwareConcurrency > 0 &&
     signals.hardwareConcurrency <= 4;
 
-  if (lowMemory || weakMobileCpu || signals.prefersReducedMotion) {
+  if (lowMemory || weakMobileCpu || signals.prefersReducedMotion || signals.softwareGl) {
     return PROFILES.low;
   }
 
@@ -75,6 +77,31 @@ export function detectGraphicsQuality(signals: DeviceSignals): GraphicsQuality {
   }
 
   return PROFILES.high;
+}
+
+let cachedSoftwareGl: boolean | null = null;
+
+/** Detect software WebGL renderers (SwiftShader, llvmpipe, Microsoft Basic Render Driver). */
+export function detectSoftwareGl(): boolean {
+  if (cachedSoftwareGl !== null) return cachedSoftwareGl;
+  if (typeof document === 'undefined') return false;
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    if (!gl) {
+      cachedSoftwareGl = true;
+      return true;
+    }
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = ext
+      ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? '')
+      : String(gl.getParameter(gl.RENDERER) ?? '');
+    cachedSoftwareGl = /swiftshader|llvmpipe|software|basic render driver/i.test(renderer);
+    return cachedSoftwareGl;
+  } catch {
+    cachedSoftwareGl = false;
+    return false;
+  }
 }
 
 export function readBrowserSignals(): DeviceSignals {
@@ -88,6 +115,7 @@ export function readBrowserSignals(): DeviceSignals {
     hardwareConcurrency: nav.hardwareConcurrency,
     coarsePointer: match ? match('(pointer: coarse)').matches : false,
     prefersReducedMotion: match ? match('(prefers-reduced-motion: reduce)').matches : false,
+    softwareGl: detectSoftwareGl(),
   };
 }
 

@@ -156,6 +156,13 @@ export const IconPostcard = (props: P) => (
   </svg>
 );
 
+export const IconBox = (props: P) => (
+  <svg {...base(props)}>
+    <path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3z" />
+    <path d="M12 12 4 7.5M12 12l8-4.5M12 12v9" />
+  </svg>
+);
+
 export const IconCheck = (props: P) => (
   <svg {...base(props)}>
     <path d="m4.5 12.5 5 5 10-11" />

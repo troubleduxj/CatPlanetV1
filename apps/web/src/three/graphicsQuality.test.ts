@@ -60,4 +60,16 @@ describe('detectGraphicsQuality', () => {
     expect(q.tier).toBe('low');
     expect(q.shadows).toBe(false);
   });
+
+  it('drops to low profile when software WebGL renderer is detected', () => {
+    const q = detectGraphicsQuality({
+      deviceMemory: 16,
+      hardwareConcurrency: 12,
+      coarsePointer: false,
+      softwareGl: true,
+    });
+    expect(q.tier).toBe('low');
+    expect(q.shadows).toBe(false);
+    expect(q.antialias).toBe(false);
+  });
 });
