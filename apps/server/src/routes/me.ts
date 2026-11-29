@@ -88,7 +88,10 @@ export const meRoute = new Hono<AppEnv>()
     const [taken] = await db.select().from(users).where(eq(users.email, emailNorm)).limit(1);
     if (taken) return c.json({ error: 'email_taken' }, 409);
 
-    const passwordHash = await hashPassword(password);
+    const passwordHash = await hashPassword(
+      password,
+      Number(c.env.AUTH_PBKDF2_ITERATIONS) || undefined,
+    );
     const handle = row.handle ?? (await ensureUniqueHandle(db, row.displayName));
     await db
       .update(users)

@@ -3,7 +3,12 @@
  * Stored format: pbkdf2$<iterations>$<saltB64>$<hashB64>
  */
 
-const ITERATIONS = 210_000;
+/**
+ * Iterations are configurable because of the Workers FREE tier 10ms CPU cap:
+ * ~30k PBKDF2-SHA256 fits comfortably; OWASP recommends 600k — raise
+ * AUTH_PBKDF2_ITERATIONS (var) when on Workers Paid or self-hosting.
+ */
+export const DEFAULT_ITERATIONS = 30_000;
 const KEY_LENGTH_BITS = 256;
 
 const encoder = new TextEncoder();
@@ -33,10 +38,13 @@ async function derive(password: string, salt: Uint8Array, iterations: number): P
   return new Uint8Array(bits);
 }
 
-export async function hashPassword(password: string): Promise<string> {
+export async function hashPassword(
+  password: string,
+  iterations: number = DEFAULT_ITERATIONS,
+): Promise<string> {
   const salt = crypto.getRandomValues(new Uint8Array(16));
-  const hash = await derive(password, salt, ITERATIONS);
-  return `pbkdf2$${ITERATIONS}$${toB64(salt)}$${toB64(hash)}`;
+  const hash = await derive(password, salt, iterations);
+  return `pbkdf2$${iterations}$${toB64(salt)}$${toB64(hash)}`;
 }
 
 /** Constant-time-ish comparison (length + XOR accumulation). */

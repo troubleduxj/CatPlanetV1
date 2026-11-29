@@ -133,12 +133,29 @@ const DEMOS = [
   },
 ];
 
-async function session(displayName) {
-  const res = await fetch(`${API}/session`, {
+const DEMO_PASSWORD = 'demo-planets-2026';
+
+/**
+ * Register-or-login per creator email → idempotent re-seeding:
+ * every run updates the same demo accounts and their planets.
+ */
+async function session(displayName, slug) {
+  const email = `${slug}@demo.catplanet`;
+  const body = JSON.stringify({ email, password: DEMO_PASSWORD, displayName });
+
+  let res = await fetch(`${API}/session/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ displayName }),
+    body,
   });
+  if (res.status === 409) {
+    // already registered → log in
+    res = await fetch(`${API}/session/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: DEMO_PASSWORD }),
+    });
+  }
   if (!res.ok) throw new Error(`session failed: ${res.status}`);
   const data = await res.json();
   return { token: data.token, user: data.user };
@@ -151,7 +168,8 @@ async function main() {
     try {
       let entry = tokens.get(demo.creator);
       if (!entry) {
-        entry = await session(demo.creator);
+        const slug = demo.creator.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'creator';
+        entry = await session(demo.creator, slug);
         tokens.set(demo.creator, entry);
       }
       const headers = {
@@ -171,6 +189,7 @@ async function main() {
           name: demo.planetName,
           catId: demo.cat.id,
           config: demo.config,
+          visibility: 'public',
         }),
       });
       if (!planetRes.ok) throw new Error(`planet ${planetRes.status}`);

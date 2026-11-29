@@ -89,7 +89,10 @@ export const sessionRoute = new Hono<AppEnv>()
       const userId = crypto.randomUUID();
       const name = displayName?.trim() || emailNorm.split('@')[0]!.slice(0, 30);
       const handle = await ensureUniqueHandle(db, displayName?.trim() || emailNorm.split('@')[0]!);
-      const passwordHash = await hashPassword(password);
+      const passwordHash = await hashPassword(
+        password,
+        Number(c.env.AUTH_PBKDF2_ITERATIONS) || undefined,
+      );
       const now = Date.now();
 
       await db.insert(users).values({

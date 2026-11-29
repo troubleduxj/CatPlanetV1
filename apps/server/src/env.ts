@@ -7,6 +7,8 @@ export interface Bindings {
   AUTH_SECRET?: string;
   /** comma-separated allowed CORS origins */
   ALLOWED_ORIGINS?: string;
+  /** PBKDF2 iterations — free tier needs ~30k; raise to 600k on Paid */
+  AUTH_PBKDF2_ITERATIONS?: string;
 }
 
 export interface Variables {

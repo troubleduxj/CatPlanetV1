@@ -4,7 +4,7 @@ import { hashPassword, verifyPassword } from './password';
 describe('password hashing (PBKDF2)', () => {
   it('round-trips a password', async () => {
     const stored = await hashPassword('correct horse battery staple');
-    expect(stored.startsWith('pbkdf2$210000$')).toBe(true);
+    expect(stored).toMatch(/^pbkdf2\$\d+\$/);
     expect(await verifyPassword('correct horse battery staple', stored)).toBe(true);
   });
 
