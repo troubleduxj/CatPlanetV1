@@ -18,6 +18,8 @@ export const users = sqliteTable('users', {
   bio: text('bio'),
   /** handle may be changed exactly once */
   handleChanged: integer('handle_changed').notNull().default(0),
+  /** incremented on password reset or logout-all to revoke older JWTs */
+  tokenVersion: integer('token_version').notNull().default(0),
 });
 
 export const cats = sqliteTable('cats', {
@@ -35,6 +37,8 @@ export const cats = sqliteTable('cats', {
   furColor: text('fur_color'),
   description: text('description'),
   presetId: text('preset_id').notNull(),
+  /** Optional JSON string of 16-dim CatMorphParams overrides */
+  morph: text('morph'),
   createdAt: integer('created_at').notNull(),
 });
 
@@ -105,4 +109,27 @@ export const likes = sqliteTable(
     createdAt: integer('created_at').notNull(),
   },
   (t) => [primaryKey({ columns: [t.planetId, t.userId] })],
+);
+
+/** Persistent fixed-window rate-limit counters shared across Workers isolates. */
+export const rateLimits = sqliteTable('rate_limits', {
+  key: text('key').primaryKey(),
+  count: integer('count').notNull(),
+  resetAt: integer('reset_at').notNull(),
+});
+
+/** Single-use password reset tokens (stored as SHA-256 hex digests). */
+export const passwordResets = sqliteTable(
+  'password_resets',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull().unique(),
+    expiresAt: integer('expires_at').notNull(),
+    usedAt: integer('used_at'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('idx_password_resets_user').on(t.userId)],
 );

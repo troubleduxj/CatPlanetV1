@@ -80,6 +80,51 @@ export type PlanetConfig = z.infer<typeof PlanetConfigSchema>;
 export const GenderSchema = z.enum(['male', 'female', 'unknown']).optional();
 export type Gender = z.infer<typeof GenderSchema>;
 
+const HexColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+
+export const CatEarStyleSchema = z.enum(['pointed', 'rounded', 'folded']);
+export const CatTailStyleSchema = z.enum(['curved', 'fluffy', 'bobtail']);
+export const CatCoatPatternSchema = z.enum([
+  'preset',
+  'solid',
+  'tabby',
+  'bicolor',
+  'calico',
+  'pointed',
+]);
+export const CatFurFluffSchema = z.enum(['short', 'plush', 'long']);
+export const CatFaceMarkingSchema = z.enum([
+  'none',
+  'blaze',
+  'forehead-m',
+  'beauty-mark',
+  'cheeks-blush',
+]);
+export const CatEyeStyleSchema = z.enum(['round', 'almond', 'sleepy', 'starry']);
+export const CatHeadwearSchema = z.enum(['none', 'flower', 'beret', 'crown', 'leaf', 'halo']);
+export const CatNeckAccessorySchema = z.enum(['collar', 'scarf', 'bowtie', 'none']);
+
+/** 16-dimension customizable cat appearance parameters (stored as compact JSON). */
+export const CatMorphSchema = z.object({
+  chubbiness: z.number().min(0.85).max(1.22),
+  earScale: z.number().min(0.84).max(1.24),
+  earStyle: CatEarStyleSchema,
+  tailStyle: CatTailStyleSchema,
+  coatPattern: CatCoatPatternSchema,
+  furFluff: CatFurFluffSchema,
+  faceMarking: CatFaceMarkingSchema,
+  pawSocks: z.boolean(),
+  eyeStyle: CatEyeStyleSchema,
+  leftEyeColor: HexColorSchema,
+  rightEyeColor: HexColorSchema,
+  noseColor: HexColorSchema,
+  headwear: CatHeadwearSchema,
+  neckAccessory: CatNeckAccessorySchema,
+  collarColor: HexColorSchema,
+  hasBell: z.boolean(),
+});
+export type CatMorphParams = z.infer<typeof CatMorphSchema>;
+
 export const CatProfileSchema = z.object({
   name: z.string().min(1).max(40),
   type: z.enum(['real', 'virtual']).default('virtual'),
@@ -90,6 +135,7 @@ export const CatProfileSchema = z.object({
   furColor: z.string().max(9).optional(),
   description: z.string().max(500).optional(),
   presetId: CatPresetIdSchema,
+  morph: CatMorphSchema.partial().optional(),
 });
 export type CatProfile = z.infer<typeof CatProfileSchema>;
 

@@ -10,6 +10,15 @@ import type { AppEnv } from './env';
 
 const app = new Hono<AppEnv>();
 
+/* Baseline security headers on all API responses */
+app.use('*', async (c, next) => {
+  await next();
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('X-Frame-Options', 'DENY');
+  c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+});
+
 /* CORS — local dev origins + any extra origins from vars */
 app.use('*', async (c, next) => {
   const origins = (c.env.ALLOWED_ORIGINS ?? 'http://localhost:5173,http://localhost:5180')

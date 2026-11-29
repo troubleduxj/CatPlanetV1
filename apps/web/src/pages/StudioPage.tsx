@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PlanetScene } from '../three/PlanetScene';
 import { THEMES, TIME_OF_DAY } from '../data/themes';
@@ -154,7 +154,7 @@ export function StudioPage() {
       name: finalName,
       catId: cat.id,
       config,
-      visibility: editing?.visibility ?? visibility,
+      visibility,
       thumbnail: thumbnail ?? editing?.thumbnail,
       origin: editing?.origin ?? 'own',
       creator: editing?.creator,
@@ -163,7 +163,7 @@ export function StudioPage() {
     };
     savePlanet(planet);
     try {
-      await pushPlanet({ ...planet, visibility: editing?.visibility ?? visibility }, thumbnail ?? undefined);
+      await pushPlanet(planet, thumbnail ?? undefined);
     } catch {
       useUIStore.getState().pushToast(`@toast.syncFailed`);
     }
@@ -171,11 +171,6 @@ export function StudioPage() {
   };
 
   const themeThumb = (id: ThemeId) => THEMES[id];
-
-  const sceneKey = useMemo(
-    () => `${config.theme}-${config.seed}-${config.terrainColor ?? 'd'}`,
-    [config],
-  );
 
   if (cats.length === 0) {
     return (
@@ -214,9 +209,10 @@ export function StudioPage() {
           {/* ---------------- live viewport ---------------- */}
           <div className="studio-viewport">
             <PlanetScene
-              key={sceneKey}
               config={config}
               presetId={cat?.presetId ?? 'orange-tabby'}
+              furColor={cat?.furColor}
+              catMorph={cat?.morph}
               autoRotate={autoRotate}
               envIntensity={envIntensity}
               captureId="studio"

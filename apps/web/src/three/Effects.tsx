@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { mulberry32 } from '../lib/noise';
@@ -35,6 +35,7 @@ interface ParticleSpec {
 /** Ambient drifting particles (dust / stardust / bubbles / spores). */
 function Drift({ spec, seed }: { spec: ParticleSpec; seed: number }) {
   const dot = useMemo(() => makeDotTexture(), []);
+  useEffect(() => () => dot.dispose(), [dot]);
   const ref = useRef<THREE.Points>(null);
 
   const { positions, speeds } = useMemo(() => {
@@ -75,7 +76,7 @@ function Drift({ spec, seed }: { spec: ParticleSpec; seed: number }) {
 
   return (
     <points ref={ref} frustumCulled={false}>
-      <bufferGeometry>
+      <bufferGeometry key={`${spec.count}-${seed}`}>
         <bufferAttribute attach="attributes-position" args={[positions, 3]} />
       </bufferGeometry>
       <pointsMaterial
@@ -93,14 +94,23 @@ function Drift({ spec, seed }: { spec: ParticleSpec; seed: number }) {
 }
 
 /** Falling particles (petals / snow) — instanced quads drifting radially toward the planet. */
-function Falling({ kind, color, seed }: { kind: 'petals' | 'snow'; color: string; seed: number }) {
-  const COUNT = 110;
+function Falling({
+  kind,
+  color,
+  seed,
+  count = 110,
+}: {
+  kind: 'petals' | 'snow';
+  color: string;
+  seed: number;
+  count?: number;
+}) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const rng = useMemo(() => mulberry32(seed), [seed]);
 
   const state = useMemo(() => {
     const arr: { dir: THREE.Vector3; r: number; speed: number; spin: number; spinAxis: THREE.Vector3; phase: number }[] = [];
-    for (let i = 0; i < COUNT; i++) {
+    for (let i = 0; i < count; i++) {
       arr.push({
         dir: new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize(),
         r: PLANET_RADIUS * (1.05 + rng() * 0.75),
@@ -112,38 +122,35 @@ function Falling({ kind, color, seed }: { kind: 'petals' | 'snow'; color: string
     }
     return arr;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seed]);
+  }, [seed, count]);
 
   const m = useMemo(() => new THREE.Matrix4(), []);
   const q = useMemo(() => new THREE.Quaternion(), []);
   const scaleV = useMemo(() => new THREE.Vector3(), []);
+  const posV = useMemo(() => new THREE.Vector3(), []);
+  const perpV = useMemo(() => new THREE.Vector3(), []);
 
   useFrame(({ clock }) => {
     const mesh = ref.current;
     if (!mesh) return;
     const t = clock.elapsedTime;
-    for (let i = 0; i < COUNT; i++) {
+    for (let i = 0; i < count; i++) {
       const p = state[i];
       const fall = ((t * p.speed + p.phase) % 6) / 6; // 0..1
       const r = PLANET_RADIUS * 1.8 - fall * PLANET_RADIUS * 0.9;
       const wobble = Math.sin(t * p.spin * 0.8 + p.phase) * 0.5;
-      const pos = p.dir
-        .clone()
-        .multiplyScalar(r)
-        .addScaledVector(
-          new THREE.Vector3(-p.dir.z, 0, p.dir.x).normalize(),
-          wobble,
-        );
+      perpV.set(-p.dir.z, 0, p.dir.x).normalize();
+      posV.copy(p.dir).multiplyScalar(r).addScaledVector(perpV, wobble);
       q.setFromAxisAngle(p.spinAxis, t * p.spin + p.phase);
       scaleV.setScalar(kind === 'petals' ? 1 : 0.5);
-      m.compose(pos, q, scaleV);
+      m.compose(posV, q, scaleV);
       mesh.setMatrixAt(i, m);
     }
     mesh.instanceMatrix.needsUpdate = true;
   });
 
   return (
-    <instancedMesh ref={ref} args={[undefined, undefined, COUNT]} frustumCulled={false}>
+    <instancedMesh ref={ref} args={[undefined, undefined, count]} frustumCulled={false}>
       <planeGeometry args={[0.16, kind === 'petals' ? 0.22 : 0.14]} />
       <meshStandardMaterial
         color={color}
@@ -297,6 +304,8 @@ function Nebulae({ config }: { config: PlanetConfig }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.theme, config.seed]);
 
+  useEffect(() => () => items.forEach((n) => n.tex.dispose()), [items]);
+
   return (
     <group>
       {items.map((n, i) => (
@@ -318,6 +327,7 @@ function Nebulae({ config }: { config: PlanetConfig }) {
 function PlanetaryRing() {
   const ref = useRef<THREE.Mesh>(null);
   const tex = useMemo(() => ringTexture(), []);
+  useEffect(() => () => tex.dispose(), [tex]);
   useFrame((_, dt) => {
     if (ref.current) ref.current.rotation.z += dt * 0.02;
   });
@@ -340,6 +350,7 @@ function PlanetaryRing() {
 function Aurora() {
   const ref = useRef<THREE.Group>(null);
   const tex = useMemo(() => auroraTexture(), []);
+  useEffect(() => () => tex.dispose(), [tex]);
   useFrame(({ clock }) => {
     if (ref.current) {
       ref.current.position.x = Math.sin(clock.elapsedTime * 0.14) * 3.5;
@@ -366,6 +377,7 @@ function Aurora() {
 /** Giant dreamy moon backdrop for the dream theme. */
 function DreamMoon() {
   const tex = useMemo(() => moonTexture(), []);
+  useEffect(() => () => tex.dispose(), [tex]);
   return (
     <sprite position={[-20, 14, -30]} scale={[30, 30, 1]}>
       <spriteMaterial map={tex} transparent opacity={0.92} depthWrite={false} />
@@ -385,16 +397,16 @@ export function ThemeBackdrop({ config }: { config: PlanetConfig }) {
 }
 
 /** Fireflies drifting just above the terrain at dusk / night. */
-function GroundFireflies({ config }: { config: PlanetConfig }) {
-  const COUNT = 46;
+function GroundFireflies({ config, count = 46 }: { config: PlanetConfig; count?: number }) {
   const ref = useRef<THREE.Points>(null);
   const dot = useMemo(() => makeDotTexture(), []);
+  useEffect(() => () => dot.dispose(), [dot]);
   const matRef = useRef<THREE.PointsMaterial>(null);
 
   const positions = useMemo(() => {
     const rng = mulberry32((config.seed % 9911) + 29);
-    const arr = new Float32Array(COUNT * 3);
-    for (let i = 0; i < COUNT; i++) {
+    const arr = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
       const dir = new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize();
       const r = PLANET_RADIUS * (1.04 + rng() * 0.09);
       arr[i * 3] = dir.x * r;
@@ -403,7 +415,7 @@ function GroundFireflies({ config }: { config: PlanetConfig }) {
     }
     return arr;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config.seed]);
+  }, [config.seed, count]);
 
   useFrame(({ clock }) => {
     if (ref.current) ref.current.rotation.y = clock.elapsedTime * 0.012;
@@ -414,7 +426,7 @@ function GroundFireflies({ config }: { config: PlanetConfig }) {
 
   return (
     <points ref={ref} frustumCulled={false}>
-      <bufferGeometry>
+      <bufferGeometry key={`${count}-${config.seed}`}>
         <bufferAttribute attach="attributes-position" args={[positions, 3]} />
       </bufferGeometry>
       <pointsMaterial
@@ -432,29 +444,42 @@ function GroundFireflies({ config }: { config: PlanetConfig }) {
   );
 }
 
-export function Atmosphere({ config, stars }: { config: PlanetConfig; stars: number }) {
+export function Atmosphere({
+  config,
+  stars,
+  particleScale = 1,
+}: {
+  config: PlanetConfig;
+  stars: number;
+  particleScale?: number;
+}) {
   const theme = THEMES[config.theme];
   const seed = config.seed % 100000;
+  const scaled = (base: number) => Math.max(12, Math.round(base * particleScale));
 
   return (
     <group>
       {/* drei Stars handles cosmic backdrop */}
       {theme.particles === 'dust' && (
-        <Drift spec={{ count: 130, color: theme.particleColor, size: 0.22, opacity: 0.5 }} seed={seed} />
+        <Drift spec={{ count: scaled(130), color: theme.particleColor, size: 0.22, opacity: 0.5 }} seed={seed} />
       )}
       {theme.particles === 'stardust' && (
-        <Drift spec={{ count: 180, color: theme.particleColor, size: 0.3, opacity: 0.75 }} seed={seed} />
+        <Drift spec={{ count: scaled(180), color: theme.particleColor, size: 0.3, opacity: 0.75 }} seed={seed} />
       )}
       {theme.particles === 'spores' && (
-        <Drift spec={{ count: 140, color: theme.particleColor, size: 0.26, opacity: 0.55 }} seed={seed} />
+        <Drift spec={{ count: scaled(140), color: theme.particleColor, size: 0.26, opacity: 0.55 }} seed={seed} />
       )}
       {theme.particles === 'bubbles' && (
-        <Drift spec={{ count: 110, color: theme.particleColor, size: 0.3, opacity: 0.4 }} seed={seed} />
+        <Drift spec={{ count: scaled(110), color: theme.particleColor, size: 0.3, opacity: 0.4 }} seed={seed} />
       )}
-      {theme.particles === 'petals' && <Falling kind="petals" color={theme.particleColor} seed={seed} />}
-      {theme.particles === 'snow' && <Falling kind="snow" color={theme.particleColor} seed={seed} />}
+      {theme.particles === 'petals' && (
+        <Falling kind="petals" color={theme.particleColor} seed={seed} count={scaled(110)} />
+      )}
+      {theme.particles === 'snow' && (
+        <Falling kind="snow" color={theme.particleColor} seed={seed} count={scaled(110)} />
+      )}
       <ThemeBackdrop config={config} />
-      {stars > 0.3 && <GroundFireflies config={config} />}
+      {stars > 0.3 && <GroundFireflies config={config} count={scaled(46)} />}
       {stars > 0.5 && config.theme !== 'dream' && <Moon />}
     </group>
   );

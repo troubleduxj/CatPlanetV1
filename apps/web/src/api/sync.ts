@@ -18,6 +18,7 @@ function mapCat(dto: MyCat, photo?: string): Cat {
     description: dto.description,
     photo,
     presetId: dto.presetId,
+    morph: dto.morph,
     createdAt: Date.parse(dto.createdAt),
   };
 }
@@ -48,6 +49,7 @@ function catPayload(cat: Cat) {
     furColor: cat.furColor,
     description: cat.description,
     presetId: cat.presetId,
+    morph: cat.morph,
   };
 }
 

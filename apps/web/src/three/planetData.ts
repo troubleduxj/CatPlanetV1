@@ -346,7 +346,12 @@ const cache = new Map<string, PlanetData>();
 const CACHE_MAX = 14;
 
 export function getPlanetData(config: PlanetConfig): PlanetData {
-  const key = JSON.stringify([config.theme, config.seed, config.terrainColor]);
+  const key = JSON.stringify([
+    config.theme,
+    config.seed,
+    config.terrainColor ?? '',
+    [...config.decorations].sort(),
+  ]);
   const hit = cache.get(key);
   if (hit) return hit;
 

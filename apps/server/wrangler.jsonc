@@ -12,18 +12,15 @@
 		}
 	],
 	"vars": {
-		"ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:5180",
-		"AUTH_PBKDF2_ITERATIONS": "30000"
+		"ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:5180,https://cat-planet-web.pages.dev",
+		"WEB_ORIGIN": "https://cat-planet-web.pages.dev",
+		"AUTH_PBKDF2_ITERATIONS": "30000",
+		"AUTH_TOKEN_TTL_DAYS": "30"
 	},
 	"r2_buckets": [
 		{
 			"binding": "THUMBNAILS",
 			"bucket_name": "cat-planet-thumbs"
-		},
-		{
-			"bucket_name": "cat-planet-thumbs",
-			"binding": "cat_planet_thumbs",
-			"remote": true
 		}
 	]
 }

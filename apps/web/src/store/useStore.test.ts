@@ -56,15 +56,16 @@ describe('app store', () => {
     expect(planets.map((p) => p.id)).toEqual(['p3']);
   });
 
-  it('savePlanet upserts by id without duplicating', () => {
+  it('savePlanet upserts by id without duplicating and updates visibility', () => {
     const s = useStore.getState();
     s.addCat(makeCat('a'));
     const planet = makePlanet('p1', 'a');
     s.savePlanet(planet);
-    s.savePlanet({ ...planet, name: 'Renamed' });
+    s.savePlanet({ ...planet, name: 'Renamed', visibility: 'private' });
 
     const { planets } = useStore.getState();
     expect(planets).toHaveLength(1);
     expect(planets[0].name).toBe('Renamed');
+    expect(planets[0].visibility).toBe('private');
   });
 });

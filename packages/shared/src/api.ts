@@ -184,6 +184,26 @@ export const LoginRequestSchema = z.object({
 });
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 
+/** POST /session/forgot-password */
+export const ForgotPasswordRequestSchema = z.object({
+  email: z.string().email().max(120),
+});
+export type ForgotPasswordRequest = z.infer<typeof ForgotPasswordRequestSchema>;
+
+/** POST /session/reset-password */
+export const ResetPasswordRequestSchema = z.object({
+  token: z.string().min(16).max(200),
+  password: z.string().min(8).max(100),
+});
+export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequestSchema>;
+
+/** POST /me/change-password */
+export const ChangePasswordRequestSchema = z.object({
+  currentPassword: z.string().min(8).max(100),
+  newPassword: z.string().min(8).max(100),
+});
+export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;
+
 /** POST /me/link-email — upgrade an anonymous account in place. */
 export const LinkEmailRequestSchema = z.object({
   email: z.string().email().max(120),

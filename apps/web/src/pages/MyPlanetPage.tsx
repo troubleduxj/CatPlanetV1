@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PlanetScene } from '../three/PlanetScene';
 import { ShareDialog } from '../components/ShareDialog';
+import { PostcardModal } from '../components/PostcardModal';
 import { CommentsPanel } from '../components/CommentsPanel';
-import { IconX } from '../components/ui/Icons';
+import { PlanetSoundscapeEngine } from '../lib/soundscape';
 import { THEMES } from '../data/themes';
 import { useI18n } from '../i18n';
 import { useStore, useUIStore, uid } from '../store/useStore';
@@ -12,18 +13,24 @@ import { decodeSharedPlanet, readSharedCode } from '../lib/share';
 import {
   IconDownload,
   IconEdit,
+  IconEye,
+  IconEyeOff,
   IconMaximize,
   IconMinimize,
   IconMinus,
   IconPaw,
   IconPlus,
+  IconPostcard,
   IconReset,
   IconRotate,
   IconShare,
   IconSparkles,
+  IconVolume,
+  IconVolumeOff,
+  IconX,
 } from '../components/ui/Icons';
 import type { PlanetSceneHandle } from '../three/PlanetScene';
-import type { CatTypeId } from '../types';
+import type { CameraPresetId, CatTypeId, TranslationKey } from '../types';
 
 export function MyPlanetPage() {
   const { t, lang } = useI18n();
@@ -32,16 +39,22 @@ export function MyPlanetPage() {
 
   const cats = useStore((s) => s.cats);
   const planets = useStore((s) => s.planets);
+  const userName = useStore((s) => s.userName);
   const addCat = useStore((s) => s.addCat);
   const savePlanet = useStore((s) => s.savePlanet);
   const pushToast = useUIStore((s) => s.pushToast);
   const requestCapture = useUIStore((s) => s.requestCapture);
   const [shareOpen, setShareOpen] = useState(false);
+  const [postcardSnapshot, setPostcardSnapshot] = useState<string | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
+  const [activeCamera, setActiveCamera] = useState<CameraPresetId>('overview');
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [hudVisible, setHudVisible] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const sceneRef = useRef<PlanetSceneHandle | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const soundEngineRef = useRef<PlanetSoundscapeEngine | null>(null);
 
   /* ---- resolve which planet to show ---- */
   const sharedCode = params.get('shared') ?? readSharedCode();
@@ -62,12 +75,91 @@ export function MyPlanetPage() {
   const planetName = shared ? shared.planetName : planet?.name;
   const catName = shared ? shared.catName : cat?.name;
 
-  /* ---- fullscreen ---- */
+  /* ---- procedural ambient soundscape lifecycle ---- */
+  useEffect(() => {
+    const engine = new PlanetSoundscapeEngine();
+    soundEngineRef.current = engine;
+    return () => {
+      engine.dispose();
+      soundEngineRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (config) soundEngineRef.current?.setTheme(config.theme);
+  }, [config]);
+
+  /* ---- fullscreen + Zen Mode ('H' key) ---- */
   useEffect(() => {
     const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key.toLowerCase() === 'h' &&
+        !(e.target instanceof HTMLInputElement) &&
+        !(e.target instanceof HTMLTextAreaElement)
+      ) {
+        setHudVisible((v) => !v);
+      }
+    };
     document.addEventListener('fullscreenchange', onChange);
-    return () => document.removeEventListener('fullscreenchange', onChange);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, []);
+
+  const toggleSound = () => {
+    const engine = soundEngineRef.current;
+    if (!engine || !config) return;
+    if (soundEnabled) {
+      engine.stop();
+      setSoundEnabled(false);
+    } else {
+      engine.start(config.theme);
+      setSoundEnabled(true);
+      pushToast(t('planet.soundActive'), 'info');
+    }
+  };
+
+  const selectCameraPreset = (preset: CameraPresetId) => {
+    setActiveCamera(preset);
+    setAutoRotate(preset === 'overview');
+    sceneRef.current?.setCameraPreset(preset);
+  };
+
+  const handleCatPet = () => {
+    soundEngineRef.current?.playGentlePurr();
+    pushToast(t('planet.purrToast', { name: catName ?? 'Cat' }), 'info');
+  };
+
+  const openPostcard = async () => {
+    const t0 = Date.now();
+    const raw = await new Promise<string | null>((resolve) => {
+      let done = false;
+      const unsub = useUIStore.subscribe((s) => {
+        if (s.lastCapture && s.lastCapture.time >= t0 && !done) {
+          done = true;
+          unsub();
+          resolve(s.lastCapture.url);
+        }
+      });
+      requestCapture('planet-main', 'raw');
+      window.setTimeout(() => {
+        if (!done) {
+          done = true;
+          unsub();
+          resolve(null);
+        }
+      }, 1200);
+    });
+    if (raw) {
+      setPostcardSnapshot(raw);
+    } else {
+      requestCapture('planet-main');
+      pushToast(t('toast.screenshot'));
+    }
+  };
 
   const toggleFullscreen = () => {
     if (document.fullscreenElement) {
@@ -148,14 +240,17 @@ export function MyPlanetPage() {
     <main className="page">
       <div className="planet-stage" ref={stageRef}>
         <PlanetScene
-          key={shared ? 'shared' : planet?.id ?? 'none'}
           config={config}
           presetId={presetId}
+          furColor={cat?.furColor}
+          catMorph={cat?.morph}
           autoRotate={autoRotate}
           captureId="planet-main"
           onControls={(h) => (sceneRef.current = h)}
+          onCatClick={handleCatPet}
         />
 
+        {hudVisible ? (
         <div className="planet-overlay">
           <div className="planet-title-block">
             {shared && (
@@ -202,6 +297,19 @@ export function MyPlanetPage() {
               <button className="btn btn-ghost" onClick={() => navigate('/collection')}>
                 ← {t('planet.back')}
               </button>
+              <div className="segmented" style={{ width: 'auto' }}>
+                {(['overview', 'cat', 'building', ...(config.decorations.includes('pond') && theme.water ? ['pond'] : [])] as CameraPresetId[]).map(
+                  (preset) => (
+                    <button
+                      key={preset}
+                      className={activeCamera === preset ? 'active' : ''}
+                      onClick={() => selectCameraPreset(preset)}
+                    >
+                      {t(`planet.cam.${preset}` as TranslationKey)}
+                    </button>
+                  ),
+                )}
+              </div>
             </div>
             <div className="planet-actions">
               <button
@@ -244,11 +352,29 @@ export function MyPlanetPage() {
                 </button>
               )}
               <button
+                className={`icon-btn ${soundEnabled ? 'active' : ''}`}
+                onClick={toggleSound}
+                title={soundEnabled ? t('planet.soundOn') : t('planet.soundOff')}
+              >
+                {soundEnabled ? <IconVolume /> : <IconVolumeOff />}
+              </button>
+              <button
+                className="icon-btn"
+                onClick={() => setHudVisible(false)}
+                title={t('planet.zenHide')}
+              >
+                <IconEyeOff />
+              </button>
+              <button
                 className="icon-btn"
                 onClick={toggleFullscreen}
                 title={isFullscreen ? t('planet.exitFullscreen') : t('planet.fullscreen')}
               >
                 {isFullscreen ? <IconMinimize /> : <IconMaximize />}
+              </button>
+              <button className="btn btn-ghost" onClick={openPostcard}>
+                <IconPostcard />
+                {t('planet.postcard')}
               </button>
               <button className="btn btn-ghost" onClick={() => setShareOpen(true)}>
                 <IconShare />
@@ -282,6 +408,18 @@ export function MyPlanetPage() {
             </div>
           </div>
         </div>
+        ) : (
+          <div style={{ position: 'absolute', bottom: 24, right: 24, zIndex: 20 }}>
+            <button
+              className="btn btn-ghost"
+              onClick={() => setHudVisible(true)}
+              title={t('planet.zenShow')}
+            >
+              <IconEye />
+              {t('planet.zenShow')}
+            </button>
+          </div>
+        )}
 
         {commentsOpen && planet?.visibility === 'public' && (
           <div className="comments-drawer">
@@ -298,6 +436,32 @@ export function MyPlanetPage() {
         )}
       </div>
 
+
+      {postcardSnapshot && config && planetName && (
+        <PostcardModal
+          subject={{
+            planetName,
+            catName: catName ?? 'Cat',
+            themeLabel: t(`theme.${config.theme}` as never),
+            creatorName: shared?.creator || userName || 'Cat Planet',
+            createdDateLabel: planet
+              ? new Date(planet.createdAt).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-US', {
+                  year: 'numeric',
+                  month: 'short',
+                  day: 'numeric',
+                })
+              : '',
+            catPhoto: cat?.photo,
+          }}
+          snapshotDataUrl={postcardSnapshot}
+          defaultMessage={cat?.description}
+          onDownloadRaw={() => {
+            requestCapture('planet-main');
+            pushToast(t('toast.screenshot'));
+          }}
+          onClose={() => setPostcardSnapshot(null)}
+        />
+      )}
 
       {shareOpen && config && planet && (
         <ShareDialog

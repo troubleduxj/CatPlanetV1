@@ -36,6 +36,11 @@ export type PresetId =
   | 'calico'
   | 'ragdoll';
 
+export type { CatMorphParams } from '@cat-planet/shared';
+import type { CatMorphParams } from '@cat-planet/shared';
+
+export type CameraPresetId = 'overview' | 'cat' | 'building' | 'pond';
+
 export interface Cat {
   id: string;
   type: CatTypeId;
@@ -48,6 +53,7 @@ export interface Cat {
   description?: string;
   photo?: string;
   presetId: PresetId;
+  morph?: Partial<CatMorphParams>;
   createdAt: number;
 }
 

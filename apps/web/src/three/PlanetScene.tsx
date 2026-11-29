@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import { OrbitControls, Stars } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
@@ -7,18 +8,29 @@ import { PlanetMesh } from './PlanetMesh';
 import { ScatterProps } from './ScatterProps';
 import { Building } from './Buildings';
 import { Cat } from './CatModel';
-import { ThemeBackdrop, Atmosphere } from './Effects';
+import { Atmosphere } from './Effects';
+import { getPlanetData, PLANET_RADIUS } from './planetData';
+import { useGraphicsQuality, type GraphicsQuality } from './graphicsQuality';
 import { TIME_OF_DAY, LIGHTING_MOODS } from '../data/themes';
 import { useUIStore } from '../store/useStore';
 import { ErrorBoundary } from '../app/ErrorBoundary';
-import type { PlanetConfig, PresetId } from '../types';
+import type { CameraPresetId, CatMorphParams, PlanetConfig, PresetId } from '../types';
 
 /* ---------- lights + environment ---------- */
 
-function SceneEnvironment({ config, envIntensity }: { config: PlanetConfig; envIntensity: number }) {
+function SceneEnvironment({
+  config,
+  envIntensity,
+  quality,
+}: {
+  config: PlanetConfig;
+  envIntensity: number;
+  quality: GraphicsQuality;
+}) {
   const tod = TIME_OF_DAY[config.timeOfDay];
   const mood = LIGHTING_MOODS[config.mood ?? 'warm-golden'];
   const scene = useThree((s) => s.scene);
+  const gl = useThree((s) => s.gl);
 
   useEffect(() => {
     scene.fog = new THREE.FogExp2(tod.fog, 0.0038);
@@ -26,6 +38,23 @@ function SceneEnvironment({ config, envIntensity }: { config: PlanetConfig; envI
       scene.fog = null;
     };
   }, [scene, tod.fog]);
+
+  // Lightweight procedural Studio PMREM environment map for glossy eyes, water & metallic bells
+  useEffect(() => {
+    if (quality.tier === 'low') return;
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const room = new RoomEnvironment();
+    const rt = pmrem.fromScene(room, 0.04);
+    const prevEnv = scene.environment;
+    scene.environment = rt.texture;
+    scene.environmentIntensity = 0.32;
+    return () => {
+      scene.environment = prevEnv;
+      rt.dispose();
+      room.dispose();
+      pmrem.dispose();
+    };
+  }, [gl, scene, quality.tier]);
 
   return (
     <group>
@@ -40,8 +69,8 @@ function SceneEnvironment({ config, envIntensity }: { config: PlanetConfig; envI
         color={mood.sun}
         intensity={tod.sun.intensity}
         position={tod.sun.position}
-        castShadow
-        shadow-mapSize={[1024, 1024]}
+        castShadow={quality.shadows}
+        shadow-mapSize={quality.shadowMapSize}
         shadow-camera-near={1}
         shadow-camera-far={60}
         shadow-camera-left={-12}
@@ -67,9 +96,8 @@ function SceneEnvironment({ config, envIntensity }: { config: PlanetConfig; envI
           -tod.sun.position[2],
         ]}
       />
-      <Stars radius={120} depth={50} count={2600} factor={3.2} saturation={0} fade speed={0.6} />
-      <ThemeBackdrop config={config} />
-      <Atmosphere config={config} stars={tod.stars} />
+      <Stars radius={120} depth={50} count={quality.starCount} factor={3.2} saturation={0} fade speed={0.6} />
+      <Atmosphere config={config} stars={tod.stars} particleScale={quality.particleScale} />
     </group>
   );
 }
@@ -117,6 +145,9 @@ function CaptureHelper({ captureId }: { captureId: string }) {
           (window as unknown as Record<string, unknown>).__cpThumb = url;
           useUIStore.setState({ lastCapture: { time: request.time, url } });
         }
+      } else if (request.mode === 'raw') {
+        const url = gl.domElement.toDataURL('image/png');
+        useUIStore.setState({ lastCapture: { time: request.time, url } });
       } else {
         const url = gl.domElement.toDataURL('image/png');
         const a = document.createElement('a');
@@ -162,46 +193,161 @@ function ViewOffset({ enabled }: { enabled: boolean }) {
   return null;
 }
 
+/* ---------- smooth camera preset controller ---------- */
+
+const DEFAULT_CAM_POS = new THREE.Vector3(2.6, 5.2, 26.5);
+const ORIGIN = new THREE.Vector3(0, 0, 0);
+const WORLD_UP = new THREE.Vector3(0, 1, 0);
+
+function CameraTransition({
+  controlsRef,
+  transitionRef,
+}: {
+  controlsRef: React.RefObject<OrbitControlsImpl | null>;
+  transitionRef: React.MutableRefObject<{
+    active: boolean;
+    pos: THREE.Vector3;
+    target: THREE.Vector3;
+  }>;
+}) {
+  const camera = useThree((s) => s.camera);
+
+  useEffect(() => {
+    const c = controlsRef.current;
+    if (!c) return;
+    const onStart = () => {
+      transitionRef.current.active = false;
+    };
+    c.addEventListener('start', onStart);
+    return () => {
+      c.removeEventListener('start', onStart);
+    };
+  }, [controlsRef, transitionRef]);
+
+  useFrame((_, dt) => {
+    const tr = transitionRef.current;
+    const c = controlsRef.current;
+    if (!tr.active || !c) return;
+    const alpha = 1 - Math.exp(-5.5 * Math.min(dt, 0.1));
+    camera.position.lerp(tr.pos, alpha);
+    c.target.lerp(tr.target, alpha);
+    c.update();
+    if (
+      camera.position.distanceToSquared(tr.pos) < 0.002 &&
+      c.target.distanceToSquared(tr.target) < 0.002
+    ) {
+      camera.position.copy(tr.pos);
+      c.target.copy(tr.target);
+      c.update();
+      tr.active = false;
+    }
+  });
+
+  return null;
+}
+
 /* ---------- public component ---------- */
 
 export interface PlanetSceneHandle {
   reset: () => void;
   zoomBy: (factor: number) => void;
+  setCameraPreset: (preset: CameraPresetId) => void;
 }
 
 export function PlanetScene({
   config,
   presetId,
+  furColor,
+  catMorph,
   autoRotate = true,
   envIntensity = 1,
   className,
   onControls,
+  onCatClick,
   captureId = 'main',
   heroOffset = false,
 }: {
   config: PlanetConfig;
   presetId: PresetId;
+  furColor?: string;
+  catMorph?: Partial<CatMorphParams>;
   autoRotate?: boolean;
   envIntensity?: number;
   className?: string;
   onControls?: (handle: PlanetSceneHandle) => void;
+  onCatClick?: () => void;
   captureId?: string;
   heroOffset?: boolean;
 }) {
   const controlsRef = useRef<OrbitControlsImpl>(null);
+  const configRef = useRef(config);
+  configRef.current = config;
+  const transitionRef = useRef({
+    active: false,
+    pos: DEFAULT_CAM_POS.clone(),
+    target: ORIGIN.clone(),
+  });
+  const quality = useGraphicsQuality();
 
   const handle: PlanetSceneHandle = {
     reset: () => {
-      controlsRef.current?.reset();
+      transitionRef.current = {
+        active: true,
+        pos: DEFAULT_CAM_POS.clone(),
+        target: ORIGIN.clone(),
+      };
     },
     zoomBy: (factor: number) => {
+      transitionRef.current.active = false;
       const c = controlsRef.current;
       const cam = c?.object;
       if (!c || !cam) return;
       const offset = cam.position.clone().sub(c.target);
-      const next = THREE.MathUtils.clamp(offset.length() * factor, 11.5, 42);
+      const next = THREE.MathUtils.clamp(offset.length() * factor, 4.5, 42);
       offset.setLength(next);
       cam.position.copy(c.target).add(offset);
+    },
+    setCameraPreset: (preset: CameraPresetId) => {
+      if (preset === 'overview') {
+        transitionRef.current = {
+          active: true,
+          pos: DEFAULT_CAM_POS.clone(),
+          target: ORIGIN.clone(),
+        };
+        return;
+      }
+
+      const data = getPlanetData(configRef.current);
+      const focusPoint = (dir: THREE.Vector3, surfacePos: THREE.Vector3, dist: number, lift: number) => {
+        const side = new THREE.Vector3().crossVectors(WORLD_UP, dir);
+        if (side.lengthSq() < 0.01) side.set(1, 0, 0);
+        side.normalize();
+        const camPos = surfacePos
+          .clone()
+          .addScaledVector(dir, dist)
+          .addScaledVector(WORLD_UP, lift)
+          .addScaledVector(side, dist * 0.22);
+        transitionRef.current = {
+          active: true,
+          pos: camPos,
+          target: surfacePos.clone().addScaledVector(dir, 0.7),
+        };
+      };
+
+      if (preset === 'cat') {
+        focusPoint(data.cat.dir, data.cat.pos, 6.2, 1.4);
+      } else if (preset === 'building') {
+        focusPoint(data.building.dir, data.building.pos, 7.6, 1.8);
+      } else if (preset === 'pond' && data.pond) {
+        const pondPos = data.pond.dir.clone().multiplyScalar(PLANET_RADIUS);
+        focusPoint(data.pond.dir, pondPos, 8.2, 2.0);
+      } else {
+        transitionRef.current = {
+          active: true,
+          pos: DEFAULT_CAM_POS.clone(),
+          target: ORIGIN.clone(),
+        };
+      }
     },
   };
 
@@ -215,9 +361,13 @@ export function PlanetScene({
       <ErrorBoundary compact>
       <Canvas
         camera={{ position: [2.6, 5.2, 26.5], fov: 42, near: 0.1, far: 400 }}
-        dpr={[1, 2]}
-        gl={{ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' }}
-        shadows
+        dpr={quality.dpr}
+        gl={{
+          antialias: quality.antialias,
+          preserveDrawingBuffer: false,
+          powerPreference: quality.tier === 'low' ? 'low-power' : 'high-performance',
+        }}
+        shadows={quality.shadows}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = 1.05;
@@ -225,12 +375,12 @@ export function PlanetScene({
         }}
       >
         <Suspense fallback={null}>
-          <SceneEnvironment config={config} envIntensity={envIntensity} />
+          <SceneEnvironment config={config} envIntensity={envIntensity} quality={quality} />
           <PlanetBob>
             <PlanetMesh config={config} />
             <ScatterProps config={config} nightGlow={config.timeOfDay === 'night' ? 1 : config.timeOfDay === 'dusk' ? 0.6 : 0.2} />
             <Building config={config} />
-            <Cat config={config} presetId={presetId} />
+            <Cat config={config} presetId={presetId} furColor={furColor} morph={catMorph} onPet={onCatClick} />
           </PlanetBob>
         </Suspense>
         <OrbitControls
@@ -239,12 +389,13 @@ export function PlanetScene({
           enableDamping
           dampingFactor={0.08}
           rotateSpeed={0.65}
-          minDistance={11.5}
+          minDistance={5.2}
           maxDistance={42}
           autoRotate={autoRotate}
           autoRotateSpeed={0.55}
           makeDefault
         />
+        <CameraTransition controlsRef={controlsRef} transitionRef={transitionRef} />
         <CaptureHelper captureId={captureId} />
         <ViewOffset enabled={heroOffset} />
       </Canvas>

@@ -180,28 +180,27 @@ export const profileRoute = new Hono<AppEnv>()
   .get('/me/followers', requireUser, async (c) => {
     const meId = c.get('userId');
     const db = createDb(c.env);
-    const rows = await db
-      .select({
-        id: users.id,
-        displayName: users.displayName,
-        handle: users.handle,
-        followerId: follows.followerId,
-      })
-      .from(follows)
-      .innerJoin(users, eq(follows.followeeId, users.id))
-      .where(eq(follows.followeeId, meId))
-      .orderBy(desc(follows.createdAt));
+    const [rows, myFollowingRows] = await Promise.all([
+      db
+        .select({
+          id: users.id,
+          displayName: users.displayName,
+          handle: users.handle,
+        })
+        .from(follows)
+        .innerJoin(users, eq(follows.followerId, users.id))
+        .where(eq(follows.followeeId, meId))
+        .orderBy(desc(follows.createdAt)),
+      db
+        .select({ followeeId: follows.followeeId })
+        .from(follows)
+        .where(eq(follows.followerId, meId)),
+    ]);
 
-    // follow-back indicator: do I follow each of my followers?
-    const rowsWithFlag = await Promise.all(
-      rows.map(async (r) => {
-        const [back] = await db
-          .select({ x: follows.followerId })
-          .from(follows)
-          .where(and(eq(follows.followerId, meId), eq(follows.followeeId, r.id)))
-          .limit(1);
-        return { ...r, followedByMe: Boolean(back) };
-      }),
-    );
+    const followingSet = new Set(myFollowingRows.map((r) => r.followeeId));
+    const rowsWithFlag = rows.map((r) => ({
+      ...r,
+      followedByMe: followingSet.has(r.id),
+    }));
     return c.json(FollowListResponseSchema.parse({ users: rowsWithFlag }));
   });

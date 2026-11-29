@@ -7,11 +7,19 @@
     "dev:web": "pnpm --filter @cat-planet/web dev",
     "build:web": "pnpm --filter @cat-planet/web build",
     "build:shared": "pnpm --filter @cat-planet/shared build",
+    "lint": "eslint .",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm --filter @cat-planet/web test",
+    "test": "pnpm -r --if-present test",
     "seed:demo": "node apps/server/scripts/seed-demo.mjs"
   },
   "engines": {
     "node": ">=20"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "typescript-eslint": "^8.74.0"
   }
 }

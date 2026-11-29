@@ -153,6 +153,14 @@ export function LandingPage() {
           </Reveal>
         </div>
       </section>
+
+      {detail && (
+        <PlanetDetailModal
+          data={detail}
+          onClose={() => setDetail(null)}
+          onLike={likeMutation.isPending ? undefined : like}
+        />
+      )}
     </main>
   );
 }

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import {
@@ -86,7 +86,7 @@ function Instanced({
 function Trees({ config }: { config: PlanetConfig }) {
   const data = getPlanetData(config);
   const geo = useMemo(() => treeGeometry(config.theme)[0], [config.theme]);
-  const theme = THEMES[config.theme];
+  useEffect(() => () => geo.dispose(), [geo]);
   return (
     <Instanced
       items={data.trees}
@@ -106,6 +106,7 @@ function Flowers({ config }: { config: PlanetConfig }) {
   const theme = THEMES[config.theme];
   const headGeo = useMemo(() => flowerHeadGeometry(), []);
   const stemGeo = useMemo(() => flowerStemGeometry(), []);
+  useEffect(() => () => { headGeo.dispose(); stemGeo.dispose(); }, [headGeo, stemGeo]);
   const headRef = useRef<THREE.InstancedMesh>(null);
 
   useLayoutEffect(() => {
@@ -146,6 +147,7 @@ function Grass({ config }: { config: PlanetConfig }) {
   const data = getPlanetData(config);
   const theme = THEMES[config.theme];
   const geo = useMemo(() => grassBladeGeometry(), []);
+  useEffect(() => () => geo.dispose(), [geo]);
   return <Instanced items={data.grass} geometry={geo} color={theme.grass} roughness={1} />;
 }
 
@@ -155,6 +157,7 @@ function Rocks({ config }: { config: PlanetConfig }) {
   const data = getPlanetData(config);
   const theme = THEMES[config.theme];
   const geo = useMemo(() => rockGeometry(), []);
+  useEffect(() => () => geo.dispose(), [geo]);
   return <Instanced items={data.rocks} geometry={geo} color={theme.rocks} roughness={0.9} />;
 }
 
@@ -164,6 +167,7 @@ function Mushrooms({ config }: { config: PlanetConfig }) {
   const data = getPlanetData(config);
   const theme = THEMES[config.theme];
   const [stemGeo, capGeo] = useMemo(() => mushroomGeometry(), []);
+  useEffect(() => () => { stemGeo.dispose(); capGeo.dispose(); }, [stemGeo, capGeo]);
   const capRef = useRef<THREE.InstancedMesh>(null);
 
   useLayoutEffect(() => {
@@ -203,6 +207,7 @@ function Mushrooms({ config }: { config: PlanetConfig }) {
 function Lanterns({ config, glow }: { config: PlanetConfig; glow: number }) {
   const data = getPlanetData(config);
   const [postGeo, lampGeo] = useMemo(() => lanternGeometry(), []);
+  useEffect(() => () => { postGeo.dispose(); lampGeo.dispose(); }, [postGeo, lampGeo]);
   if (data.lanterns.length === 0) return null;
   return (
     <group>
@@ -224,8 +229,13 @@ function Lanterns({ config, glow }: { config: PlanetConfig; glow: number }) {
 function Clouds({ config }: { config: PlanetConfig }) {
   const data = getPlanetData(config);
   const geo = useMemo(() => cloudGeometry(), []);
+  useEffect(() => () => geo.dispose(), [geo]);
   const groupRef = useRef<THREE.Group>(null);
-  const spinners = useRef<THREE.Group[]>([]);
+  const spinners = useRef<(THREE.Group | null)[]>([]);
+
+  useEffect(() => {
+    spinners.current.length = data.clouds.length;
+  }, [data.clouds.length]);
 
   useFrame((_, dt) => {
     spinners.current.forEach((g) => {
@@ -243,8 +253,8 @@ function Clouds({ config }: { config: PlanetConfig }) {
         <group
           key={i}
           ref={(el) => {
+            spinners.current[i] = el;
             if (el) {
-              spinners.current[i] = el;
               el.userData.speed = c.speed;
               el.userData.axis = c.tiltAxis;
               el.rotation.set(0, 0, 0);
@@ -279,7 +289,7 @@ export function ScatterProps({ config, nightGlow }: { config: PlanetConfig; nigh
       <Lanterns config={config} glow={nightGlow} />
       <Clouds config={config} />
       <CatCorner config={config} />
-      <Butterflies config={config} />
+      {config.decorations.includes('butterflies') && <Butterflies config={config} />}
       <Fish config={config} />
     </group>
   );
@@ -388,6 +398,7 @@ function YarnBall() {
     ]);
     return new THREE.TubeGeometry(curve, 10, 0.014, 5, false);
   }, []);
+  useEffect(() => () => thread.dispose(), [thread]);
   return (
     <group>
       <mesh position={[0, 0.13, 0]} castShadow>
@@ -441,7 +452,6 @@ function CatCorner({ config }: { config: PlanetConfig }) {
   const data = getPlanetData(config);
   const cc = data.catCorner;
   const theme = THEMES[config.theme];
-  if (!cc) return null;
 
   /* stone ledge ring under the cat — their own lookout platform */
   const ledgeStones = useMemo(() => {
@@ -457,6 +467,8 @@ function CatCorner({ config }: { config: PlanetConfig }) {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.seed]);
+
+  if (!cc) return null;
 
   return (
     <group>

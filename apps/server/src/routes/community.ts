@@ -1,29 +1,14 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
-import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, lt, sql } from 'drizzle-orm';
 import { FeedPlanetSchema, FeedQuerySchema, LikeResponseSchema, type FeedPlanet } from '@cat-planet/shared';
 import { optionalUser, requireUser } from '../auth';
 import { createDb } from '../db';
 import { cats, comments, follows, likes, planets, users } from '../db/schema';
 import { CreateCommentRequestSchema, CommentsResponseSchema, CommentSchema, type Comment } from '@cat-planet/shared';
-import { createMiddleware } from 'hono/factory';
 import type { AppEnv } from '../env';
 import { thumbnailUrl } from '../thumbs';
-
-type CursorParts = string[];
-
-function encodeCursor(parts: CursorParts): string {
-  return btoa(parts.join('|')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function decodeCursor(cursor: string): CursorParts | null {
-  try {
-    const b64 = cursor.replace(/-/g, '+').replace(/_/g, '/');
-    return atob(b64).split('|');
-  } catch {
-    return null;
-  }
-}
+import { buildFeedCursorCondition, encodeCursor, parseFeedCursor } from './feedCursor';
 
 /**
  * GET /planets/feed — public. Supports `Authorization` (optional) so the
@@ -51,30 +36,11 @@ export const communityRoute = new Hono<AppEnv>()
         conds.push(sql`json_extract(${planets.config}, '$.theme') = ${q.theme}`);
       }
 
-      const cursor = q.cursor ? decodeCursor(q.cursor) : null;
-      if (cursor) {
-        if (q.sort === 'latest' && cursor.length === 2) {
-          const [createdAt, id] = cursor;
-          const ts = Number(createdAt);
-          if (!Number.isFinite(ts)) return c.json({ error: 'bad_cursor' }, 400);
-          const oc = or(
-            lt(planets.createdAt, ts),
-            and(eq(planets.createdAt, ts), lt(planets.id, id)),
-          );
-          if (oc) conds.push(oc);
-        } else if (q.sort === 'hot' && cursor.length === 3) {
-          const [likeCount, createdAt, id] = cursor;
-          const [lc, ts] = [Number(likeCount), Number(createdAt)];
-          if (!Number.isFinite(lc) || !Number.isFinite(ts)) return c.json({ error: 'bad_cursor' }, 400);
-          const oc = or(
-            lt(planets.likeCount, lc),
-            lt(planets.createdAt, ts),
-            and(eq(planets.likeCount, lc), eq(planets.createdAt, ts), lt(planets.id, id)),
-          );
-          if (oc) conds.push(oc);
-        } else {
-          return c.json({ error: 'bad_cursor' }, 400);
-        }
+      if (q.cursor) {
+        const parsed = parseFeedCursor(q.sort, q.cursor);
+        if (!parsed) return c.json({ error: 'bad_cursor' }, 400);
+        const oc = buildFeedCursorCondition(parsed);
+        if (oc) conds.push(oc);
       }
 
       const orderBy =

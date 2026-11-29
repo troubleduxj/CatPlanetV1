@@ -222,3 +222,26 @@ GitHub 仓库的 **Actions** 标签页可以看到：类型检查 → 测试 →
 | Pages | 无限请求，500 次/月部署 | 足够 |
 
 超出后 Workers 付费版 $5/月起。完全免费额度内可以长期运行一个小型社区。
+
+---
+
+## 第 11 步：线上安全与运维基线清单
+
+正式对外公测前，建议按以下清单完成生产安全配置：
+
+1. **执行安全迁移 `0004_security_ops.sql`**（含 D1 持久化限流表 `rate_limits`、会话版本号 `token_version` 与密码重置表 `password_resets`）：
+   ```bash
+   cd D:\Projects\cat-planet\apps\server
+   npx wrangler d1 migrations apply DB --remote
+   ```
+2. **锁定生产 CORS 与前端来源**：
+   在 `apps/server/wrangler.jsonc` 的 `vars` 中将 `ALLOWED_ORIGINS` 与 `WEB_ORIGIN` 更新为正式域名（移除 `localhost` 或仅保留开发环境覆盖）。
+3. **配置密码重置邮件服务（Resend，免费 3,000 封/月）**：
+   ```bash
+   npx wrangler secret put RESEND_API_KEY
+   npx wrangler secret put MAIL_FROM   # 例如: Cat Planet <no-reply@你的域名>
+   ```
+4. **升级密码哈希强度（Workers Paid $5/月 时推荐）**：
+   将 `wrangler.jsonc` 中的 `AUTH_PBKDF2_ITERATIONS` 从 `30000` 提升至 `210000` 或 `600000`；`AUTH_TOKEN_TTL_DAYS` 保持 `30`（默认 30 天，用户可通过 `POST /me/logout-all` 或改密即时吊销旧会话）。
+5. **Cloudflare WAF 边缘限流（纵深防御）**：
+   在 Cloudflare Dashboard → **Security → WAF → Rate limiting rules** 为 `/session/*` 与 `/me/link-email` 添加边缘限流规则（如每 IP 每分钟 15 次），与 D1 应用层限流形成双层保护。

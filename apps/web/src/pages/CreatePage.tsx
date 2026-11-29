@@ -5,8 +5,9 @@ import { useStore, useUIStore, uid } from '../store/useStore';
 import { pushCat } from '../api/sync';
 import { CAT_PRESETS, FUR_COLORS, PERSONALITIES } from '../data/presets';
 import { CatAvatar } from '../components/CatAvatar';
+import { CatMorphEditor } from '../components/CatMorphEditor';
 import { CatTurntable } from '../three/CatTurntable';
-import { Modal } from '../components/ui/Modal';
+import { generateHarmoniousCatLook } from '../lib/catMorph';
 import {
   IconCheck,
   IconChevronLeft,
@@ -81,6 +82,7 @@ export function CreatePage() {
       description: d.description,
       photo: d.photo,
       presetId: d.presetId ?? 'orange-tabby',
+      morph: d.morph,
       createdAt: Date.now(),
     };
     addCat(cat);
@@ -360,7 +362,11 @@ export function CreatePage() {
             </p>
             <div className="look-layout">
               <div className="look-preview">
-                <CatTurntable presetId={d.presetId ?? 'orange-tabby'} />
+                <CatTurntable
+                  presetId={d.presetId ?? 'orange-tabby'}
+                  furColor={d.furColor}
+                  morph={d.morph}
+                />
                 <span className="look-preview-hint">{t('create.look.hint')}</span>
               </div>
               <div className="preset-grid look-grid">
@@ -368,7 +374,7 @@ export function CreatePage() {
                   <button
                     key={id}
                     className={`preset-card ${d.presetId === id ? 'selected' : ''}`}
-                    onClick={() => update({ presetId: id })}
+                    onClick={() => update({ presetId: id, morph: undefined })}
                   >
                     <span className="oc-check">
                       <IconCheck />
@@ -379,6 +385,16 @@ export function CreatePage() {
                 ))}
               </div>
             </div>
+
+            <CatMorphEditor
+              presetId={d.presetId ?? 'orange-tabby'}
+              value={d.morph}
+              onChange={(morph) => update({ morph })}
+              onRandomize={() => {
+                const look = generateHarmoniousCatLook();
+                update({ presetId: look.presetId, furColor: look.furColor, morph: look.morph });
+              }}
+            />
           </section>
         )}
 

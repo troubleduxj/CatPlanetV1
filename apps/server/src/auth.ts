@@ -1,32 +1,78 @@
 import { createMiddleware } from 'hono/factory';
 import { sign, verify } from 'hono/jwt';
+import { eq } from 'drizzle-orm';
 import type { AppEnv } from './env';
-import { authSecret } from './env';
+import { authSecret, tokenTtlSeconds } from './env';
+import { createDb } from './db';
+import { users } from './db/schema';
 
-const TOKEN_TTL_SECONDS = 60 * 60 * 24 * 365; // one year; clients refresh on 401
+export interface SessionPayload {
+  userId: string;
+  /** Token version embedded in JWT; defaults to 0 for legacy tokens without `ver`. */
+  tokenVersion: number;
+}
 
-export async function issueSessionToken(env: AppEnv['Bindings'], userId: string): Promise<string> {
+export async function issueSessionToken(
+  env: AppEnv['Bindings'],
+  userId: string,
+  tokenVersion = 0,
+): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   return sign(
     {
       sub: userId,
+      ver: tokenVersion,
       iat: now,
-      exp: now + TOKEN_TTL_SECONDS,
+      exp: now + tokenTtlSeconds(env),
     },
     authSecret(env),
     'HS256',
   );
 }
 
+export async function verifySessionPayload(
+  env: AppEnv['Bindings'],
+  token: string,
+): Promise<SessionPayload | null> {
+  try {
+    const payload = await verify(token, authSecret(env), 'HS256');
+    if (typeof payload.sub !== 'string') return null;
+    const ver = typeof payload.ver === 'number' && Number.isInteger(payload.ver) ? payload.ver : 0;
+    return { userId: payload.sub, tokenVersion: ver };
+  } catch {
+    return null;
+  }
+}
+
 export async function verifySessionToken(
   env: AppEnv['Bindings'],
   token: string,
 ): Promise<string | null> {
+  const payload = await verifySessionPayload(env, token);
+  return payload ? payload.userId : null;
+}
+
+/**
+ * When backed by a live D1 binding, verify that the token's version matches
+ * the user's current `token_version` so revoked JWTs are rejected immediately.
+ */
+async function isTokenVersionActive(
+  env: AppEnv['Bindings'],
+  payload: SessionPayload,
+): Promise<boolean> {
+  if (typeof env.DB?.prepare !== 'function') return true;
   try {
-    const payload = await verify(token, authSecret(env), 'HS256');
-    return typeof payload.sub === 'string' ? payload.sub : null;
+    const db = createDb(env);
+    const [row] = await db
+      .select({ tokenVersion: users.tokenVersion })
+      .from(users)
+      .where(eq(users.id, payload.userId))
+      .limit(1);
+    if (!row) return false;
+    return row.tokenVersion === payload.tokenVersion;
   } catch {
-    return null;
+    // Allow graceful degradation if migration 0004 has not yet been applied
+    return true;
   }
 }
 
@@ -34,19 +80,21 @@ export async function verifySessionToken(
 export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
   const header = c.req.header('Authorization') ?? '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  const userId = token ? await verifySessionToken(c.env, token) : null;
-  if (!userId) {
+  const payload = token ? await verifySessionPayload(c.env, token) : null;
+  if (!payload || !(await isTokenVersionActive(c.env, payload))) {
     return c.json({ error: 'unauthorized' }, 401);
   }
-  c.set('userId', userId);
+  c.set('userId', payload.userId);
   await next();
 });
 
-/** Optional identity: sets userId when a valid token is present, never rejects. */
+/** Optional identity: sets userId when a valid, non-revoked token is present, never rejects. */
 export const optionalUser = createMiddleware<AppEnv>(async (c, next) => {
   const header = c.req.header('Authorization') ?? '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  const userId = token ? await verifySessionToken(c.env, token) : null;
-  if (userId) c.set('userId', userId);
+  const payload = token ? await verifySessionPayload(c.env, token) : null;
+  if (payload && (await isTokenVersionActive(c.env, payload))) {
+    c.set('userId', payload.userId);
+  }
   await next();
 });

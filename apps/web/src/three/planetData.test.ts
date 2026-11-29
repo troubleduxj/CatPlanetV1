@@ -49,4 +49,15 @@ describe('procedural planet engine', () => {
       expect(angle).toBeLessThan(0.45);
     }
   });
+
+  it('invalidates cache when decorations change for the same seed', () => {
+    const withTrees = getPlanetData(configWith(555666777));
+    const withoutTrees = getPlanetData({
+      ...configWith(555666777),
+      decorations: ['pond'],
+    });
+    expect(withTrees.trees.length).toBeGreaterThan(0);
+    expect(withoutTrees.trees.length).toBe(0);
+    expect(withoutTrees.catCorner).toBeNull();
+  });
 });

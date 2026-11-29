@@ -28,6 +28,7 @@ export const catsRoute = new Hono<AppEnv>()
         furColor: r.furColor ?? undefined,
         description: r.description ?? undefined,
         presetId: r.presetId,
+        morph: r.morph ? (JSON.parse(r.morph) as Record<string, unknown>) : undefined,
         createdAt: new Date(r.createdAt).toISOString(),
       })),
     });
@@ -56,6 +57,7 @@ export const catsRoute = new Hono<AppEnv>()
       furColor: body.furColor ?? null,
       description: body.description ?? null,
       presetId: body.presetId,
+      morph: body.morph ? JSON.stringify(body.morph) : null,
       createdAt: existing?.createdAt ?? now,
     };
 

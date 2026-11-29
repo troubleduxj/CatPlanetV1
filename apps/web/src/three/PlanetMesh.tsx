@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { getPlanetData, PLANET_RADIUS } from './planetData';
@@ -48,6 +48,7 @@ function Atmosphere({ color, intensity = 0.8 }: { color: string; intensity?: num
       }),
     [color, intensity],
   );
+  useEffect(() => () => material.dispose(), [material]);
   return (
     <mesh scale={1.075}>
       <sphereGeometry args={[PLANET_RADIUS, 48, 32]} />

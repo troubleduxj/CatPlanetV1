@@ -117,6 +117,45 @@ export const IconX = (props: P) => (
   </svg>
 );
 
+export const IconVolume = (props: P) => (
+  <svg {...base(props)}>
+    <path d="M11 5 6 9H3v6h3l5 4V5z" />
+    <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+    <path d="M18.5 6a8.5 8.5 0 0 1 0 12" />
+  </svg>
+);
+
+export const IconVolumeOff = (props: P) => (
+  <svg {...base(props)}>
+    <path d="M11 5 6 9H3v6h3l5 4V5z" />
+    <path d="m22 9-6 6M16 9l6 6" />
+  </svg>
+);
+
+export const IconEye = (props: P) => (
+  <svg {...base(props)}>
+    <path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z" />
+    <circle cx="12" cy="12" r="2.8" />
+  </svg>
+);
+
+export const IconEyeOff = (props: P) => (
+  <svg {...base(props)}>
+    <path d="M3 3l18 18" />
+    <path d="M10.6 10.6a2.5 2.5 0 0 0 3.5 3.5" />
+    <path d="M9.5 5.6A10.7 10.7 0 0 1 12 5.5c6.2 0 10 6.5 10 6.5a18 18 0 0 1-3.3 4" />
+    <path d="M6.4 6.7A17.7 17.7 0 0 0 2 12s3.8 6.5 10 6.5c1.3 0 2.6-.3 3.7-.7" />
+  </svg>
+);
+
+export const IconPostcard = (props: P) => (
+  <svg {...base(props)}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <circle cx="8.5" cy="10" r="1.5" />
+    <path d="m3 16 4.5-4 3.5 3 2.5-2 7.5 6" />
+  </svg>
+);
+
 export const IconCheck = (props: P) => (
   <svg {...base(props)}>
     <path d="m4.5 12.5 5 5 10-11" />

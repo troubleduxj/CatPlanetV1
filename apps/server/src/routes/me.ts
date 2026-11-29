@@ -1,15 +1,17 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import {
+  ChangePasswordRequestSchema,
   LinkEmailRequestSchema,
+  SessionResponseSchema,
   SessionUserSchema,
   UpdateHandleRequestSchema,
   UpdateMeRequestSchema,
   type SessionUser,
 } from '@cat-planet/shared';
-import { requireUser } from '../auth';
-import { hashPassword } from '../auth/password';
+import { issueSessionToken, requireUser } from '../auth';
+import { hashPassword, verifyPassword } from '../auth/password';
 import { ensureUniqueHandle } from '../auth/handle';
 import { rateLimit } from '../middleware/rateLimit';
 import { createDb } from '../db';
@@ -100,4 +102,51 @@ export const meRoute = new Hono<AppEnv>()
 
     const [updated] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
     return c.json(toSessionUser(updated));
-  });
+  })
+
+  /**
+   * POST /me/logout-all — increment tokenVersion to immediately revoke all active JWTs.
+   */
+  .post('/logout-all', async (c) => {
+    const userId = c.get('userId');
+    const db = createDb(c.env);
+    await db
+      .update(users)
+      .set({ tokenVersion: sql`${users.tokenVersion} + 1` })
+      .where(eq(users.id, userId));
+    return c.json({ ok: true });
+  })
+
+  /**
+   * POST /me/change-password — verify current password, update hash, revoke all old
+   * sessions, and return a fresh session token for the current device.
+   */
+  .post(
+    '/change-password',
+    rateLimit(5, 15 * 60_000),
+    zValidator('json', ChangePasswordRequestSchema),
+    async (c) => {
+      const userId = c.get('userId');
+      const { currentPassword, newPassword } = c.req.valid('json');
+      const db = createDb(c.env);
+
+      const [row] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+      if (!row || !row.passwordHash) return c.json({ error: 'not_registered' }, 403);
+      if (!(await verifyPassword(currentPassword, row.passwordHash))) {
+        return c.json({ error: 'invalid_credentials' }, 401);
+      }
+
+      const passwordHash = await hashPassword(
+        newPassword,
+        Number(c.env.AUTH_PBKDF2_ITERATIONS) || undefined,
+      );
+      await db
+        .update(users)
+        .set({ passwordHash, tokenVersion: sql`${users.tokenVersion} + 1` })
+        .where(eq(users.id, userId));
+
+      const [updated] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+      const token = await issueSessionToken(c.env, updated.id, updated.tokenVersion);
+      return c.json(SessionResponseSchema.parse({ token, user: toSessionUser(updated) }));
+    },
+  );

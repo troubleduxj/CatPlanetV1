@@ -86,7 +86,7 @@ export const useStore = create<AppState>()(
 export interface CaptureRequest {
   id: string;
   time: number;
-  mode: 'download' | 'data';
+  mode: 'download' | 'data' | 'raw';
 }
 
 interface UIState {
@@ -94,7 +94,7 @@ interface UIState {
   pushToast: (message: string, tone?: 'ok' | 'info') => void;
   clearToast: (id: number) => void;
   captureRequest: CaptureRequest | null;
-  requestCapture: (id?: string, mode?: 'download' | 'data') => void;
+  requestCapture: (id?: string, mode?: 'download' | 'data' | 'raw') => void;
   lastCapture: { time: number; url: string } | null;
 }
 
@@ -104,7 +104,7 @@ export const useUIStore = create<UIState>()((set) => ({
     set((s) => ({ toasts: [...s.toasts, { id: toastSeq++, message, tone }] })),
   clearToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
   captureRequest: null,
-  requestCapture: (id = 'main', mode: 'download' | 'data' = 'download') =>
+  requestCapture: (id = 'main', mode: 'download' | 'data' | 'raw' = 'download') =>
     set({ captureRequest: { id, time: Date.now(), mode } }),
   lastCapture: null,
 }));
