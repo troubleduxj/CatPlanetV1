@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { getPlanetData } from './planetData';
-import type { BuildingId, PlanetConfig } from '../types';
+import type { PlanetConfig } from '../types';
 
 /**
  * Procedural miniature buildings. Local +Y points away from the planet surface;
@@ -148,7 +148,7 @@ function Cabin({ glow, theme }: { glow: number; theme: PlanetConfig['theme'] }) 
   );
 }
 
-function Lighthouse({ glow, theme }: { glow: number; theme: PlanetConfig['theme'] }) {
+function Lighthouse({ glow, theme: _theme }: { glow: number; theme: PlanetConfig['theme'] }) {
   return (
     <group scale={1.85}>
       <mesh position={[0, 0.5, 0]}>
@@ -187,7 +187,7 @@ function Lighthouse({ glow, theme }: { glow: number; theme: PlanetConfig['theme'
   );
 }
 
-function Torii({ glow, theme }: { glow: number; theme: PlanetConfig['theme'] }) {
+function Torii({ glow, theme: _theme }: { glow: number; theme: PlanetConfig['theme'] }) {
   const vermillion = '#d14b3a';
   return (
     <group scale={2.0}>
@@ -227,7 +227,7 @@ function Torii({ glow, theme }: { glow: number; theme: PlanetConfig['theme'] }) 
   );
 }
 
-function Observatory({ glow, theme }: { glow: number; theme: PlanetConfig['theme'] }) {
+function Observatory({ glow, theme: _theme }: { glow: number; theme: PlanetConfig['theme'] }) {
   return (
     <group scale={1.85}>
       <mesh position={[0, 0.3, 0]}>
@@ -257,7 +257,7 @@ function Observatory({ glow, theme }: { glow: number; theme: PlanetConfig['theme
   );
 }
 
-function MushroomHouse({ glow, theme }: { glow: number; theme: PlanetConfig['theme'] }) {
+function MushroomHouse({ glow, theme: _theme }: { glow: number; theme: PlanetConfig['theme'] }) {
   return (
     <group scale={1.85}>
       <mesh position={[0, 0.26, 0]}>

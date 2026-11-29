@@ -414,7 +414,6 @@ function GroundFireflies({ config, count = 46 }: { config: PlanetConfig; count?:
       arr[i * 3 + 2] = dir.z * r;
     }
     return arr;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.seed, count]);
 
   useFrame(({ clock }) => {

@@ -5,7 +5,6 @@ import { useStore } from '../../store/useStore';
 import { pushDisplayName } from '../../api/sync';
 import { CatAvatar } from '../CatAvatar';
 import { IconHome, IconCompass, IconLayers, IconMenu, IconPaw, IconX } from '../ui/Icons';
-import type { TranslationKey } from '../../i18n/en';
 
 function Logo() {
   return (

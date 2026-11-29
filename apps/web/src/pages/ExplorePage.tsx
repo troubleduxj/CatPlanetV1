@@ -5,7 +5,6 @@ import { useI18n } from '../i18n';
 import { useFeed, useLikeMutation, type FeedSort } from '../api/feed';
 import { useFollowMutation } from '../api/profile';
 import { Reveal } from '../components/ui/Reveal';
-import { IconSparkles } from '../components/ui/Icons';
 import type { ThemeId, TranslationKey } from '../types';
 
 const FILTERS: (ThemeId | 'all')[] = ['all', 'forest', 'ocean', 'sakura', 'snow', 'galaxy', 'dream'];

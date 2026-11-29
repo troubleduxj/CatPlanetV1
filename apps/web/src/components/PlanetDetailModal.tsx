@@ -29,7 +29,7 @@ export function PlanetDetailModal({
   data,
   onClose,
   onLike,
-  shared = false,
+  shared: _shared = false,
 }: {
   data: DetailPayload;
   onClose: () => void;

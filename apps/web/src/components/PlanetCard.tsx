@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import { paintPlanetThumb } from '../lib/thumbnail';
 import { THEMES } from '../data/themes';
 import { useI18n } from '../i18n';
-import { useStore } from '../store/useStore';
 import { IconHeart } from './ui/Icons';
 import type { PlanetConfig, PresetId } from '../types';
 

@@ -15,7 +15,6 @@ import {
   IconSparkles,
   IconTrash,
   IconUpload,
-  IconX,
 } from '../components/ui/Icons';
 import type { Cat, CatTypeId, Gender, PresetId, TranslationKey } from '../types';
 
@@ -128,7 +127,6 @@ export function CreatePage() {
     return true;
   };
   const visibleSteps = STEPS.filter((_, i) => stepVisible(i));
-  const currentVisibleIndex = visibleSteps.findIndex((_, i) => STEPS.indexOf(STEPS[i]) === step);
 
   return (
     <main className="page page-pad">

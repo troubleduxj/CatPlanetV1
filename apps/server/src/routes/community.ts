@@ -5,7 +5,7 @@ import { FeedPlanetSchema, FeedQuerySchema, LikeResponseSchema, type FeedPlanet 
 import { optionalUser, requireUser } from '../auth';
 import { createDb } from '../db';
 import { cats, comments, follows, likes, planets, users } from '../db/schema';
-import { CreateCommentRequestSchema, CommentsResponseSchema, CommentSchema, type Comment } from '@cat-planet/shared';
+import { CreateCommentRequestSchema, CommentSchema, type Comment } from '@cat-planet/shared';
 import type { AppEnv } from '../env';
 import { thumbnailUrl } from '../thumbs';
 import { buildFeedCursorCondition, encodeCursor, parseFeedCursor } from './feedCursor';
@@ -201,8 +201,6 @@ export const communityRoute = new Hono<AppEnv>()
 
     const [planet] = await db.select().from(planets).where(eq(planets.id, planetId)).limit(1);
     if (!planet || planet.visibility !== 'public') return c.json({ error: 'not_found' }, 404);
-
-    const [owner] = await db.select({ id: users.id }).from(users).where(eq(users.id, planet.userId)).limit(1);
 
     const conds = [eq(comments.planetId, planetId)];
     if (cursor) {

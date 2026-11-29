@@ -29,7 +29,6 @@ function Instanced({
   roughness = 1,
   emissive,
   emissiveIntensity,
-  roughnessOverrides,
 }: {
   items: ScatterItem[];
   geometry: THREE.BufferGeometry;
@@ -38,7 +37,6 @@ function Instanced({
   roughness?: number;
   emissive?: string;
   emissiveIntensity?: number;
-  roughnessOverrides?: never;
 }) {
   const ref = useRef<THREE.InstancedMesh>(null);
 
@@ -465,7 +463,6 @@ function CatCorner({ config }: { config: PlanetConfig }) {
         scale: 0.85 + rng() * 0.5,
       };
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.seed]);
 
   if (!cc) return null;
@@ -532,7 +529,6 @@ function Butterflies({ config }: { config: PlanetConfig }) {
       });
     }
     return arr;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rng, PLANET_R]);
 
   const m = useMemo(() => new THREE.Matrix4(), []);
