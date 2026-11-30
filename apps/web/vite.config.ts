@@ -36,8 +36,8 @@ export default defineConfig({
             },
           },
           {
-            // read-only API — stale-while-revalidate keeps the feed warm offline
-            urlPattern: /\/(planets\/feed|planets\/[^/]+\/comments|me\/(cats|planets)|u\/[^/]+)$/,
+            // read-only API — stale-while-revalidate keeps the feed & starfield warm offline
+            urlPattern: /\/(planets\/(feed|starfield)|planets\/[^/]+\/comments|me\/(cats|planets)|u\/[^/]+)$/,
             handler: 'NetworkFirst',
             options: {
               cacheName: 'cp-api',

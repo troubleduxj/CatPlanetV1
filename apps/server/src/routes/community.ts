@@ -1,7 +1,14 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { and, desc, eq, lt, sql } from 'drizzle-orm';
-import { FeedPlanetSchema, FeedQuerySchema, LikeResponseSchema, type FeedPlanet } from '@cat-planet/shared';
+import {
+  FeedPlanetSchema,
+  FeedQuerySchema,
+  LikeResponseSchema,
+  StarfieldQuerySchema,
+  StarfieldResponseSchema,
+  type FeedPlanet,
+} from '@cat-planet/shared';
 import { optionalUser, requireUser } from '../auth';
 import { createDb } from '../db';
 import { cats, comments, follows, likes, planets, users } from '../db/schema';
@@ -9,6 +16,7 @@ import { CreateCommentRequestSchema, CommentSchema, type Comment } from '@cat-pl
 import type { AppEnv } from '../env';
 import { thumbnailUrl } from '../thumbs';
 import { buildFeedCursorCondition, encodeCursor, parseFeedCursor } from './feedCursor';
+import { mergeStarfieldRows } from './starfieldMix';
 
 /**
  * GET /planets/feed — public. Supports `Authorization` (optional) so the
@@ -127,6 +135,122 @@ export const communityRoute = new Hono<AppEnv>()
         : undefined;
 
       return c.json({ planets: items, nextCursor });
+    },
+  )
+
+  /**
+   * GET /planets/starfield — curated blend of most-blessed & newly lit public
+   * planets for the interactive 3D Cat Starfield on Landing & Explore.
+   */
+  .get(
+    '/planets/starfield',
+    optionalUser,
+    zValidator('query', StarfieldQuerySchema),
+    async (c) => {
+      const q = c.req.valid('query');
+      const db = createDb(c.env);
+      const meId = c.get('userId') ?? null;
+
+      const conds = [eq(planets.visibility, 'public')];
+      if (q.scope === 'following') {
+        if (!meId) return c.json(StarfieldResponseSchema.parse({ planets: [] }));
+        conds.push(
+          sql`${planets.userId} IN (SELECT followee_id FROM follows WHERE follower_id = ${meId})`,
+        );
+      }
+      if (q.theme !== 'all') {
+        conds.push(sql`json_extract(${planets.config}, '$.theme') = ${q.theme}`);
+      }
+
+      const baseSelect = {
+        id: planets.id,
+        name: planets.name,
+        creatorId: users.id,
+        creatorName: users.displayName,
+        creatorHandle: users.handle,
+        catName: cats.name,
+        catPreset: cats.presetId,
+        config: planets.config,
+        thumbnailKey: planets.thumbnailKey,
+        likeCount: planets.likeCount,
+        createdAt: planets.createdAt,
+      };
+
+      const followedJoin = meId
+        ? and(eq(follows.followeeId, planets.userId), eq(follows.followerId, meId))
+        : sql`1 = 0`;
+
+      const fetchSlice = async (
+        orderBy: (typeof planets.likeCount | ReturnType<typeof desc>)[],
+        sliceLimit: number,
+      ) =>
+        meId
+          ? db
+              .select({ ...baseSelect, likedByMe: likes.userId, followedByMe: follows.followerId })
+              .from(planets)
+              .innerJoin(users, eq(planets.userId, users.id))
+              .innerJoin(cats, eq(planets.catId, cats.id))
+              .leftJoin(likes, and(eq(likes.planetId, planets.id), eq(likes.userId, meId)))
+              .leftJoin(follows, followedJoin)
+              .where(and(...conds))
+              .orderBy(...orderBy)
+              .limit(sliceLimit)
+          : (
+              await db
+                .select(baseSelect)
+                .from(planets)
+                .innerJoin(users, eq(planets.userId, users.id))
+                .innerJoin(cats, eq(planets.catId, cats.id))
+                .where(and(...conds))
+                .orderBy(...orderBy)
+                .limit(sliceLimit)
+            ).map((r) => ({ ...r, likedByMe: null as string | null, followedByMe: null as string | null }));
+
+      const popularCap = Math.min(120, Math.ceil(q.limit * 0.75) + 4);
+      const recentCap = Math.min(120, Math.ceil(q.limit * 0.5) + 4);
+
+      const [popularRows, recentRows] = await Promise.all([
+        fetchSlice([desc(planets.likeCount), desc(planets.createdAt), desc(planets.id)], popularCap),
+        fetchSlice([desc(planets.createdAt), desc(planets.id)], recentCap),
+      ]);
+
+      const merged = mergeStarfieldRows(popularRows, recentRows, q.limit);
+
+      const items: FeedPlanet[] = [];
+      for (const r of merged) {
+        let config;
+        try {
+          config = FeedPlanetSchema.shape.config.parse(JSON.parse(r.config));
+        } catch {
+          continue;
+        }
+        items.push(
+          FeedPlanetSchema.parse({
+            id: r.id,
+            name: r.name,
+            creator: {
+              id: r.creatorId,
+              displayName: r.creatorName,
+              handle: r.creatorHandle ?? null,
+              followedByMe: Boolean(r.followedByMe),
+            },
+            cat: { name: r.catName, presetId: r.catPreset },
+            config,
+            thumbnailUrl: thumbnailUrl(r.thumbnailKey, c.req.url) ?? '',
+            likeCount: r.likeCount,
+            likedByMe: Boolean(r.likedByMe),
+            createdAt: new Date(r.createdAt).toISOString(),
+          }),
+        );
+      }
+
+      if (!meId) {
+        c.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+      } else {
+        c.header('Cache-Control', 'private, no-store');
+      }
+
+      return c.json(StarfieldResponseSchema.parse({ planets: items }));
     },
   )
 

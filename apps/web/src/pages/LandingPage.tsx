@@ -1,31 +1,26 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PlanetScene } from '../three/PlanetScene';
+import { CatStarfieldScene } from '../three/CatStarfieldScene';
+import { buildStarfieldItems, type StarfieldPlanetItem } from '../three/starfieldLayout';
 import { PlanetCard, type PlanetCardData } from '../components/PlanetCard';
 import { PlanetDetailModal, type DetailPayload } from '../components/PlanetDetailModal';
 import { SAMPLE_PLANETS } from '../data/samplePlanets';
-import { useFeed, useLikeMutation } from '../api/feed';
+import { THEMES } from '../data/themes';
+import { useFeed, useLikeMutation, useStarfield } from '../api/feed';
 import { useI18n } from '../i18n';
-import { useStore } from '../store/useStore';
+import { useStore, useUIStore } from '../store/useStore';
 import { Reveal } from '../components/ui/Reveal';
 import {
   IconBox,
   IconChevronDown,
+  IconChevronRight,
   IconCompass,
+  IconHeart,
   IconHome,
   IconPaw,
   IconSparkles,
 } from '../components/ui/Icons';
-import type { PlanetConfig } from '../types';
 import type { TranslationKey } from '../i18n/en';
-
-const HERO_CONFIG: PlanetConfig = {
-  theme: 'forest',
-  seed: 305118472,
-  timeOfDay: 'dawn',
-  building: 'cottage',
-  decorations: ['trees', 'flowers', 'grass', 'pond', 'lanterns', 'rocks', 'clouds', 'catcorner', 'butterflies'],
-};
 
 const PROMISE_ITEMS = [
   { key: 'f1', icon: IconPaw },
@@ -34,24 +29,67 @@ const PROMISE_ITEMS = [
 ] as const;
 
 export function LandingPage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const navigate = useNavigate();
   const [detail, setDetail] = useState<DetailPayload | null>(null);
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [burstTick, setBurstTick] = useState(0);
+  const [sampleLikes, setSampleLikes] = useState<Record<string, boolean>>({});
   const likeMutation = useLikeMutation();
   const planets = useStore((s) => s.planets);
   const cats = useStore((s) => s.cats);
+  const userName = useStore((s) => s.userName);
+  const pushToast = useUIStore((s) => s.pushToast);
 
-  /* Returning user's latest planet so they can visit their own cat in 1 click.
-     First-time visitors (planets.length === 0) are never shown an illogical "Enter Home" CTA! */
+  /* Returning user's latest planet so they always surface first in the starfield */
   const latestPlanet = useMemo(() => {
-    if (planets.length === 0) return null;
-    return [...planets].sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null;
+    const own = planets.filter((p) => p.origin !== 'imported');
+    if (own.length === 0) return null;
+    return [...own].sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null;
   }, [planets]);
-  const latestCat = latestPlanet ? cats.find((c) => c.id === latestPlanet.catId) : undefined;
 
-  /* live community feed (hot first); graceful fallback to demo fixtures offline */
+  /* Live starfield blend (blessed + newly lit public stars); falls back to samples offline */
+  const starfieldQuery = useStarfield('all', 'all', 72);
   const feed = useFeed('hot', 'all');
-  const feedCards = feed.data?.pages.flatMap((p) => p.items) ?? [];
+  const feedCards = useMemo(
+    () => feed.data?.pages.flatMap((p) => p.items) ?? [],
+    [feed.data],
+  );
+
+  const starfieldSource = useMemo(
+    () => (starfieldQuery.data && starfieldQuery.data.length > 0 ? starfieldQuery.data : feedCards),
+    [starfieldQuery.data, feedCards],
+  );
+
+  const starfieldItems = useMemo<StarfieldPlanetItem[]>(() => {
+    const base = buildStarfieldItems({
+      ownPlanets: planets,
+      ownCats: cats,
+      ownerName: userName || undefined,
+      communityCards: starfieldSource,
+      themeFilter: 'all',
+      includeSamplesFallback: true,
+    });
+    return base.map((item) => {
+      if (!item.isSample) return item;
+      const localLiked = Boolean(sampleLikes[item.id]);
+      return localLiked ? { ...item, liked: true, likes: item.likes + 1 } : item;
+    });
+  }, [planets, cats, userName, starfieldSource, sampleLikes]);
+
+  const focusedItem = useMemo<StarfieldPlanetItem | null>(() => {
+    if (starfieldItems.length === 0) return null;
+    if (focusedId) {
+      const hit = starfieldItems.find((i) => i.id === focusedId);
+      if (hit) return hit;
+    }
+    if (latestPlanet) {
+      const own = starfieldItems.find((i) => i.id === latestPlanet.id);
+      if (own) return own;
+    }
+    return starfieldItems[0] ?? null;
+  }, [starfieldItems, focusedId, latestPlanet]);
+
   const gallery: PlanetCardData[] =
     feedCards.length >= 3
       ? feedCards.slice(0, 6)
@@ -62,50 +100,149 @@ export function LandingPage() {
           creator: sp.creator,
           config: sp.config,
           presetId: sp.cat.presetId,
-          likes: sp.baseLikes,
-          liked: false,
+          likes: sp.baseLikes + (sampleLikes[sp.id] ? 1 : 0),
+          liked: Boolean(sampleLikes[sp.id]),
         }));
 
   const openDetail = (d: PlanetCardData) => setDetail(d);
 
-  const like = (id: string, like: boolean) =>
-    likeMutation.mutateAsync({ id, like }).catch(() => undefined);
+  const like = useCallback(
+    (id: string, nextLiked: boolean) => {
+      const target = starfieldItems.find((i) => i.id === id);
+      if (nextLiked) setBurstTick((n) => n + 1);
+      if (target?.isSample || id.startsWith('sp-')) {
+        setSampleLikes((prev) => ({ ...prev, [id]: nextLiked }));
+        return Promise.resolve();
+      }
+      return likeMutation.mutateAsync({ id, like: nextLiked }).catch(() => undefined);
+    },
+    [likeMutation, starfieldItems],
+  );
+
+  const handleFocusChange = useCallback((item: StarfieldPlanetItem) => {
+    setFocusedId(item.id);
+  }, []);
+
+  const flyNextStar = () => {
+    if (starfieldItems.length <= 1 || !focusedItem) return;
+    const idx = starfieldItems.findIndex((i) => i.id === focusedItem.id);
+    const next = starfieldItems[(idx + 1) % starfieldItems.length];
+    if (next) setFocusedId(next.id);
+  };
+
+  const openFocusedDetail = () => {
+    if (!focusedItem) return;
+    if (focusedItem.isOwn) {
+      navigate(`/planet?id=${focusedItem.id}`);
+      return;
+    }
+    setDetail({
+      id: focusedItem.id,
+      planetName: focusedItem.planetName,
+      catName: focusedItem.catName,
+      creator: focusedItem.creator,
+      config: focusedItem.config,
+      presetId: focusedItem.presetId,
+      likes: focusedItem.likes,
+      liked: focusedItem.liked,
+    });
+  };
+
+  const focusedTheme = focusedItem ? THEMES[focusedItem.config.theme] : null;
+  const isViewingOwn = Boolean(focusedItem?.isOwn);
+  const showBackToMine = Boolean(latestPlanet && focusedItem && focusedItem.id !== latestPlanet.id);
 
   return (
     <main className="page">
-      {/* ---------- 1. HERO: Warm Memorial Core ---------- */}
+      {/* ---------- 1. HERO: Living 3D Cat Starfield ---------- */}
       <section className="hero">
         <div className="hero-canvas">
-          <PlanetScene
-            config={HERO_CONFIG}
-            presetId="orange-tabby"
-            catName="Mochi"
-            catPersonality={['playful', 'affectionate']}
+          <CatStarfieldScene
+            items={starfieldItems}
+            mode="hero"
+            focusedId={focusedId}
+            onFocusChange={handleFocusChange}
+            onSelectPlanet={handleFocusChange}
+            blessingBurstTick={burstTick}
             autoRotate
             heroOffset
-            viewMode="orbit"
-            onCatClick={() => {}}
+            onCatClick={(item) => pushToast(t('planet.purrToast', { name: item.catName }), 'info')}
           />
         </div>
         <div className="hero-scrim" />
 
-        {/* Quiet honest caption for first-time visitors; direct return pill only if user owns a planet */}
-        <div className="hero-mode-bar">
-          {latestPlanet ? (
-            <button
-              className="mode-pill mode-pill-accent"
-              onClick={() => navigate(`/planet?id=${latestPlanet.id}`)}
-            >
-              <IconSparkles width={15} height={15} />
-              {t('landing.hero.visitMine', { name: latestCat?.name ?? latestPlanet.name })}
-            </button>
-          ) : (
-            <span className="hero-sample-tag">
-              <span className="dot" />
-              {t('landing.hero.sampleCaption')}
-            </span>
-          )}
-        </div>
+        {/* Interactive Focused Star Dock — fly across stars, send starlight, or land directly */}
+        {focusedItem && focusedTheme && (
+          <div className="hero-mode-bar">
+            <div className="starfield-focus-pill">
+              <div className="starfield-focus-meta">
+                <span className="theme-dot" style={{ background: focusedTheme.thumb.base }} />
+                <div className="starfield-focus-titles">
+                  <div className="starfield-focus-row">
+                    <strong>{focusedItem.planetName}</strong>
+                    {focusedItem.isOwn && (
+                      <span className="star-badge star-badge-own">{t('starfield.badge.own')}</span>
+                    )}
+                    {!focusedItem.isOwn && focusedItem.isNew && (
+                      <span className="star-badge star-badge-new">{t('starfield.badge.new')}</span>
+                    )}
+                    {focusedItem.isSample && (
+                      <span className="star-badge star-badge-sample">{t('starfield.badge.sample')}</span>
+                    )}
+                  </div>
+                  <span className="starfield-focus-sub">
+                    {focusedItem.catName}
+                    {focusedItem.creator ? ` · ${focusedItem.creator}` : ''}
+                    {' · '}✦ {focusedItem.likes.toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US')}
+                  </span>
+                </div>
+              </div>
+
+              <div className="starfield-focus-actions">
+                {!isViewingOwn && (
+                  <button
+                    className={`mode-pill ${focusedItem.liked ? 'mode-pill-liked' : ''}`}
+                    onClick={() => like(focusedItem.id, !focusedItem.liked)}
+                    title={t('starfield.sendLight')}
+                  >
+                    <IconHeart width={14} height={14} fill={focusedItem.liked ? 'currentColor' : 'none'} />
+                    <span>{focusedItem.liked ? t('starfield.sentLight') : t('starfield.sendLight')}</span>
+                  </button>
+                )}
+
+                <button className="mode-pill mode-pill-accent" onClick={openFocusedDetail}>
+                  <IconSparkles width={14} height={14} />
+                  <span>
+                    {isViewingOwn
+                      ? t('landing.hero.visitMine', { name: focusedItem.catName })
+                      : t('starfield.inspect')}
+                  </span>
+                </button>
+
+                {starfieldItems.length > 1 && (
+                  <button
+                    className="mode-pill"
+                    onClick={flyNextStar}
+                    title={t('starfield.nextStar')}
+                  >
+                    <span>{t('starfield.nextStar')}</span>
+                    <IconChevronRight width={14} height={14} />
+                  </button>
+                )}
+
+                {showBackToMine && latestPlanet && (
+                  <button
+                    className="mode-pill"
+                    onClick={() => setFocusedId(latestPlanet.id)}
+                  >
+                    <IconHome width={14} height={14} />
+                    <span>{t('starfield.backToMine')}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="container hero-container">
           <div className="hero-content">
@@ -129,7 +266,10 @@ export function LandingPage() {
                 {t('landing.hero.cta2')}
               </button>
             </div>
-            <div className="hero-hint">{t('landing.hero.hint')}</div>
+            <div className="hero-hint">
+              <IconSparkles width={13} height={13} style={{ color: 'var(--accent)' }} />
+              <span>{t('starfield.heroHint')}</span>
+            </div>
           </div>
         </div>
         <div className="scroll-cue">
