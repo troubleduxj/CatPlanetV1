@@ -139,6 +139,21 @@ export const FeedResponseSchema = z.object({
 });
 export type FeedResponse = z.infer<typeof FeedResponseSchema>;
 
+/** GET /planets/starfield — curated blend of blessed + newly lit public stars for the 3D starfield */
+export const StarfieldQuerySchema = z.object({
+  scope: z.enum(['all', 'following']).default('all'),
+  theme: z
+    .enum(['forest', 'ocean', 'sakura', 'snow', 'galaxy', 'dream', 'all'])
+    .default('all'),
+  limit: z.coerce.number().int().min(1).max(120).default(80),
+});
+export type StarfieldQuery = z.infer<typeof StarfieldQuerySchema>;
+
+export const StarfieldResponseSchema = z.object({
+  planets: z.array(FeedPlanetSchema),
+});
+export type StarfieldResponse = z.infer<typeof StarfieldResponseSchema>;
+
 /* ---------- session & identity ---------- */
 
 /** POST /session — bootstrap an anonymous identity. */

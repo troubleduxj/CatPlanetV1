@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CatAvatar } from '../components/CatAvatar';
+import { AuthGate, useIsLoggedIn } from '../components/AuthGate';
 import { PlanetThumb } from '../components/PlanetCard';
 import { PlanetDetailModal, type DetailPayload } from '../components/PlanetDetailModal';
 import { THEMES } from '../data/themes';
@@ -20,6 +21,7 @@ import type { TranslationKey } from '../types';
 export function CollectionPage() {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
+  const isLoggedIn = useIsLoggedIn();
   const cats = useStore((s) => s.cats);
   const planets = useStore((s) => s.planets);
   const deleteCat = useStore((s) => s.deleteCat);
@@ -27,6 +29,15 @@ export function CollectionPage() {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [confirmPlanetDelete, setConfirmPlanetDelete] = useState<string | null>(null);
   const deletePlanet = useStore((s) => s.deletePlanet);
+
+  if (!isLoggedIn) {
+    return (
+      <AuthGate
+        titleKey="auth.gate.collectionTitle"
+        descKey="auth.gate.collectionDesc"
+      />
+    );
+  }
 
   const targetCat = cats.find((c) => c.id === confirmDelete);
   const targetPlanet = planets.find((p) => p.id === confirmPlanetDelete);

@@ -17,6 +17,8 @@ export interface PlanetCardData {
   presetId: PresetId;
   likes: number;
   liked?: boolean;
+  /** ISO timestamp when created (used to highlight newly lit stars) */
+  createdAt?: string;
   /** shown as a small corner badge when set */
   origin?: 'own' | 'imported';
 }

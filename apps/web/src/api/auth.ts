@@ -50,8 +50,8 @@ export async function updateProfile(patch: { displayName?: string; bio?: string 
   if (patch.displayName !== undefined) useStore.getState().setUserName(patch.displayName);
 }
 
-/** Re-pulls the identity for the current token (also refreshes a stale token). */
-export async function refreshSessionUser(): Promise<SessionUser> {
+/** Re-pulls the identity for the current token (returns null when not signed in). */
+export async function refreshSessionUser(): Promise<SessionUser | null> {
   const user = await ensureSession();
   useStore.getState().setSessionUser(user);
   return user;

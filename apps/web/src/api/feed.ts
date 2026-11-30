@@ -1,9 +1,15 @@
 import {
   useInfiniteQuery,
   useMutation,
+  useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import type { FeedPlanet, FeedResponse, LikeResponse } from '@cat-planet/shared';
+import type {
+  FeedPlanet,
+  FeedResponse,
+  LikeResponse,
+  StarfieldResponse,
+} from '@cat-planet/shared';
 import { api } from './client';
 import type { PlanetCardData } from '../components/PlanetCard';
 import type { ThemeId } from '../types';
@@ -25,6 +31,7 @@ function toCard(p: FeedPlanet): PlanetCardData {
     presetId: p.cat.presetId as PlanetCardData['presetId'],
     likes: p.likeCount,
     liked: p.likedByMe,
+    createdAt: p.createdAt,
   };
 }
 
@@ -50,6 +57,34 @@ export function useFeed(sort: FeedSort, theme: ThemeId | 'all', scope: 'all' | '
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor,
     staleTime: 30_000,
+  });
+}
+
+async function fetchStarfield(params: {
+  theme: ThemeId | 'all';
+  scope: 'all' | 'following';
+  limit: number;
+}): Promise<PlanetCardData[]> {
+  const search = new URLSearchParams({
+    theme: params.theme,
+    scope: params.scope,
+    limit: String(params.limit),
+  });
+  const res = await api<StarfieldResponse>(`/planets/starfield?${search.toString()}`);
+  return res.planets.map(toCard);
+}
+
+/** Curated blend of popular & newly lit public planets for the 3D Cat Starfield. */
+export function useStarfield(
+  theme: ThemeId | 'all' = 'all',
+  scope: 'all' | 'following' = 'all',
+  limit = 80,
+) {
+  return useQuery({
+    queryKey: ['starfield', theme, scope, limit],
+    queryFn: () => fetchStarfield({ theme, scope, limit }),
+    staleTime: 45_000,
+    retry: 1,
   });
 }
 
@@ -89,6 +124,14 @@ export function useLikeMutation() {
           })),
         };
       });
+      queryClient.setQueriesData<PlanetCardData[]>({ queryKey: ['starfield'] }, (old) => {
+        if (!old) return old;
+        return old.map((item) =>
+          item.id === id
+            ? { ...item, liked: like, likes: Math.max(0, item.likes + (like ? 1 : -1)) }
+            : item,
+        );
+      });
     },
     onSuccess: (data) => {
       // server truth wins (handles races / dedup)
@@ -106,9 +149,18 @@ export function useLikeMutation() {
           })),
         };
       });
+      queryClient.setQueriesData<PlanetCardData[]>({ queryKey: ['starfield'] }, (old) => {
+        if (!old) return old;
+        return old.map((item) =>
+          item.id === data.planetId
+            ? { ...item, liked: data.likedByMe, likes: data.likeCount }
+            : item,
+        );
+      });
     },
     onError: () => {
       queryClient.invalidateQueries({ queryKey: ['feed'] });
+      queryClient.invalidateQueries({ queryKey: ['starfield'] });
     },
   });
 }

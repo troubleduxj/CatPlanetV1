@@ -10,7 +10,7 @@ import {
   UpdateMeRequestSchema,
   type SessionUser,
 } from '@cat-planet/shared';
-import { issueSessionToken, requireUser } from '../auth';
+import { issueSessionToken, requireRegisteredUser, requireUser } from '../auth';
 import { hashPassword, verifyPassword } from '../auth/password';
 import { ensureUniqueHandle } from '../auth/handle';
 import { rateLimit } from '../middleware/rateLimit';
@@ -38,7 +38,7 @@ export const meRoute = new Hono<AppEnv>()
     if (!row) return c.json({ error: 'unknown_user' }, 401);
     return c.json(toSessionUser(row));
   })
-  .patch('/', zValidator('json', UpdateMeRequestSchema), async (c) => {
+  .patch('/', requireRegisteredUser, zValidator('json', UpdateMeRequestSchema), async (c) => {
     const userId = c.get('userId');
     const { displayName, bio } = c.req.valid('json');
     const db = createDb(c.env);
@@ -57,7 +57,7 @@ export const meRoute = new Hono<AppEnv>()
   /**
    * PATCH /me/handle — claim or change the profile address, exactly once.
    */
-  .patch('/handle', zValidator('json', UpdateHandleRequestSchema), async (c) => {
+  .patch('/handle', requireRegisteredUser, zValidator('json', UpdateHandleRequestSchema), async (c) => {
     const userId = c.get('userId');
     const { handle } = c.req.valid('json');
     const db = createDb(c.env);
@@ -123,6 +123,7 @@ export const meRoute = new Hono<AppEnv>()
    */
   .post(
     '/change-password',
+    requireRegisteredUser,
     rateLimit(5, 15 * 60_000),
     zValidator('json', ChangePasswordRequestSchema),
     async (c) => {

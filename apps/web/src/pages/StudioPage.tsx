@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PlanetScene } from '../three/PlanetScene';
 import { THEMES, TIME_OF_DAY } from '../data/themes';
 import { CatAvatar } from '../components/CatAvatar';
+import { AuthGate, useIsLoggedIn } from '../components/AuthGate';
 import { useI18n } from '../i18n';
 import { useStore, useUIStore, newPlanetConfig, uid } from '../store/useStore';
 import { pushPlanet } from '../api/sync';
@@ -43,6 +44,7 @@ export function StudioPage() {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const isLoggedIn = useIsLoggedIn();
 
   const cats = useStore((s) => s.cats);
   const planets = useStore((s) => s.planets);
@@ -86,6 +88,10 @@ export function StudioPage() {
   const resetRef = useRef<PlanetSceneHandle | null>(null);
 
   const theme = THEMES[config.theme];
+
+  if (!isLoggedIn) {
+    return <AuthGate />;
+  }
 
   /* keep decorations/building curated when theme changes */
   const changeTheme = (id: ThemeId) => {

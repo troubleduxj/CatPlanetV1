@@ -2,8 +2,11 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useI18n } from '../i18n';
 import { useProfile, useFollowMutation } from '../api/profile';
+import { useLikeMutation } from '../api/feed';
+import { useUIStore } from '../store/useStore';
 import { CatAvatar } from '../components/CatAvatar';
 import { PlanetCard, type PlanetCardData } from '../components/PlanetCard';
+import { buildLoginPath, useIsLoggedIn } from '../components/AuthGate';
 import { ErrorBoundary } from '../app/ErrorBoundary';
 import { IconChevronLeft } from '../components/ui/Icons';
 
@@ -11,8 +14,11 @@ export function ProfilePage() {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
   const { handle = '' } = useParams();
+  const isLoggedIn = useIsLoggedIn();
+  const pushToast = useUIStore((s) => s.pushToast);
   const profile = useProfile(handle);
   const followMutation = useFollowMutation();
+  const likeMutation = useLikeMutation();
   const [likeState, setLikeState] = useState<Record<string, boolean>>({});
 
   if (profile.isLoading) {
@@ -50,18 +56,25 @@ export function ProfilePage() {
   });
 
   const openPlanet = (d: PlanetCardData) => navigate(`/planet?id=${d.id}`);
-  const like = (id: string, like: boolean) =>
-    // likes on the profile page ride the same server endpoint
-    Promise.resolve().then(() => {
-      void fetch(`${(import.meta.env.VITE_API_URL as string) ?? 'http://localhost:8787'}/planets/${id}/like`, {
-        method: like ? 'DELETE' : 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${localStorage.getItem('cat-planet-token') ?? ''}`,
-        },
-      });
-      setLikeState((s) => ({ ...s, [id]: like }));
+  const like = (id: string, nextLiked: boolean) => {
+    if (!isLoggedIn) {
+      pushToast(t('auth.toast.loginToBless'), 'info');
+      navigate(buildLoginPath(`/u/${handle}`));
+      return Promise.resolve();
+    }
+    setLikeState((s) => ({ ...s, [id]: nextLiked }));
+    return likeMutation.mutateAsync({ id, like: nextLiked }).catch(() => {
+      setLikeState((s) => ({ ...s, [id]: !nextLiked }));
     });
+  };
+  const toggleFollow = () => {
+    if (!isLoggedIn) {
+      pushToast(t('auth.toast.loginToFollow'), 'info');
+      navigate(buildLoginPath(`/u/${handle}`));
+      return;
+    }
+    followMutation.mutateAsync({ handle: pr.handle, follow: !pr.followedByMe }).catch(() => undefined);
+  };
 
   return (
     <main className="page page-pad">
@@ -98,7 +111,7 @@ export function ProfilePage() {
               <button
                 className={`btn ${pr.followedByMe ? 'btn-ghost' : 'btn-primary'}`}
                 disabled={followMutation.isPending}
-                onClick={() => followMutation.mutateAsync({ handle: pr.handle, follow: !pr.followedByMe })}
+                onClick={toggleFollow}
               >
                 {pr.followedByMe ? t('profile.unfollow') : t('profile.follow')}
               </button>
@@ -122,8 +135,8 @@ export function ProfilePage() {
                   creator: p.creator.displayName,
                   config: p.config,
                   presetId: p.cat.presetId as PlanetCardData['presetId'],
-                  likes: p.likeCount,
-                  liked: false,
+                  likes: p.likeCount + (likeState[p.id] ? 1 : 0),
+                  liked: Boolean(likeState[p.id]),
                 };
                 return (
                   <PlanetCard

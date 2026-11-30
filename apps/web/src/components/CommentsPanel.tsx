@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useI18n } from '../i18n';
 import { useStore } from '../store/useStore';
 import { api } from '../api/client';
+import { buildLoginPath } from './AuthGate';
 import type { Comment } from '@cat-planet/shared';
 
 /**
@@ -17,14 +19,17 @@ export function CommentsPanel({
   compact?: boolean;
 }) {
   const { t, lang } = useI18n();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const sessionUser = useStore((s) => s.sessionUser);
   const registered = sessionUser?.registered ?? false;
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
+  const isSample = planetId.startsWith('sp-');
 
   const feed = useQuery({
     queryKey: ['comments', planetId],
+    enabled: !isSample,
     queryFn: async () => {
       const res = await api<{ comments: Comment[]; nextCursor?: string }>(
         `/planets/${planetId}/comments?limit=${compact ? 10 : 30}`,
@@ -109,7 +114,7 @@ export function CommentsPanel({
       ) : (
         <div className="comments-upgrade">
           <p className="small">{t('comments.upgradeDesc')}</p>
-          <a className="btn btn-ghost btn-sm" href="#/login">
+          <a className="btn btn-ghost btn-sm" href={`#${buildLoginPath(`${location.pathname}${location.search}`)}`}>
             {t('comments.upgradeCta')}
           </a>
         </div>

@@ -5,6 +5,7 @@ import { ShareDialog } from '../components/ShareDialog';
 import { PostcardModal } from '../components/PostcardModal';
 import { ModelTransferModal } from '../components/ModelTransferModal';
 import { CommentsPanel } from '../components/CommentsPanel';
+import { AuthGate, buildLoginPath, useIsLoggedIn } from '../components/AuthGate';
 import { PlanetSoundscapeEngine } from '../lib/soundscape';
 import { THEMES } from '../data/themes';
 import { useI18n } from '../i18n';
@@ -38,6 +39,7 @@ export function MyPlanetPage() {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const isLoggedIn = useIsLoggedIn();
 
   const cats = useStore((s) => s.cats);
   const planets = useStore((s) => s.planets);
@@ -187,6 +189,11 @@ export function MyPlanetPage() {
 
   const importShared = async () => {
     if (!shared) return;
+    if (!isLoggedIn) {
+      pushToast(t('auth.toast.loginToCreate'), 'info');
+      navigate(buildLoginPath(`/planet?shared=${encodeURIComponent(sharedCode ?? '')}`));
+      return;
+    }
     const now = Date.now();
     const catId = uid();
     addCat({
@@ -231,6 +238,15 @@ export function MyPlanetPage() {
     pushToast(t('share.imported'));
     navigate(`/planet?id=${planet.id}`);
   };
+
+  if (!shared && !isLoggedIn) {
+    return (
+      <AuthGate
+        titleKey="auth.gate.collectionTitle"
+        descKey="auth.gate.collectionDesc"
+      />
+    );
+  }
 
   if (!config || !planetName) {
     return (

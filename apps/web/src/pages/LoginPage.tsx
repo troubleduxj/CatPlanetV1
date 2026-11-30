@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useI18n } from '../i18n';
 import { login, register } from '../api/auth';
 import { IconPaw } from '../components/ui/Icons';
@@ -9,6 +9,12 @@ type Mode = 'login' | 'register';
 export function LoginPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const nextRaw = params.get('next');
+  const safeNext =
+    nextRaw && nextRaw.startsWith('/') && !nextRaw.startsWith('//') && !nextRaw.startsWith('/login')
+      ? nextRaw
+      : '/';
   const [mode, setMode] = useState<Mode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -35,7 +41,7 @@ export function LoginPage() {
     try {
       if (mode === 'login') await login(email.trim(), password);
       else await register(email.trim(), password);
-      navigate(-1);
+      navigate(safeNext, { replace: true });
     } catch (err) {
       const code = err instanceof Error && err.message.includes('409')
         ? 'email_taken'

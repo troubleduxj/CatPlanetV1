@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { FeedPlanetSchema, FollowListResponseSchema, ProfileResponseSchema } from '@cat-planet/shared';
-import { optionalUser, requireUser } from '../auth';
+import { optionalUser, requireRegisteredUser } from '../auth';
+import { rateLimit } from '../middleware/rateLimit';
 import { createDb } from '../db';
 import { cats, follows, planets, users } from '../db/schema';
 import type { AppEnv } from '../env';
@@ -118,7 +119,8 @@ export const profileRoute = new Hono<AppEnv>()
   /* ---------- follow / unfollow (registered users only) ---------- */
   .post(
     '/u/:handle/follow',
-    requireUser,
+    requireRegisteredUser,
+    rateLimit(30, 60_000),
     async (c) => {
       const handle = c.req.param('handle').toLowerCase();
       const meId = c.get('userId');
@@ -140,7 +142,7 @@ export const profileRoute = new Hono<AppEnv>()
       return c.json({ handle, following: true, followers: stats.followers });
     },
   )
-  .delete('/u/:handle/follow', requireUser, async (c) => {
+  .delete('/u/:handle/follow', requireRegisteredUser, rateLimit(30, 60_000), async (c) => {
     const handle = c.req.param('handle').toLowerCase();
     const meId = c.get('userId');
     const db = createDb(c.env);
@@ -158,7 +160,7 @@ export const profileRoute = new Hono<AppEnv>()
   })
 
   /* ---------- my follow lists ---------- */
-  .get('/me/following', requireUser, async (c) => {
+  .get('/me/following', requireRegisteredUser, async (c) => {
     const meId = c.get('userId');
     const db = createDb(c.env);
     const rows = await db
@@ -177,7 +179,7 @@ export const profileRoute = new Hono<AppEnv>()
       }),
     );
   })
-  .get('/me/followers', requireUser, async (c) => {
+  .get('/me/followers', requireRegisteredUser, async (c) => {
     const meId = c.get('userId');
     const db = createDb(c.env);
     const [rows, myFollowingRows] = await Promise.all([

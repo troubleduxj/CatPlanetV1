@@ -38,22 +38,24 @@ async function rawFetch<T>(path: string, init: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-/** JSON request with auth header; retries once after re-bootstrapping on 401. */
+/** JSON request with auth header; clears stale/revoked tokens on 401 without creating anonymous accounts. */
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     return await rawFetch<T>(path, init);
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401 && getToken()) {
-      localStorage.removeItem(TOKEN_KEY);
-      await ensureSession();
-      return rawFetch<T>(path, init);
+    if (e instanceof ApiError && e.status === 401 && getToken() && path !== '/session/login') {
+      clearToken();
     }
     throw e;
   }
 }
 
-/** Anonymous identity bootstrap — called on boot and after any 401. */
-export async function ensureSession(): Promise<SessionUser> {
+/**
+ * Verifies & refreshes an existing stored session token.
+ * Returns null immediately for non-logged-in guests without issuing any network write.
+ */
+export async function ensureSession(): Promise<SessionUser | null> {
+  if (!getToken()) return null;
   const res = await rawFetch<SessionResponse>('/session', {
     method: 'POST',
     body: JSON.stringify({}),

@@ -105,43 +105,54 @@ export function SettingsPage() {
           <span className="control-label">{t('settings.account')}</span>
 
           {!registered ? (
-            <>
-              <div className="meta-pill" style={{ alignSelf: 'flex-start' }}>
-                <IconDot />
-                {t('settings.anonymousBadge')}
+            !sessionUser ? (
+              <div className="stack" style={{ gap: 14 }}>
+                <p className="muted small">{t('auth.settings.guestDesc')}</p>
+                <div>
+                  <button className="btn btn-primary" onClick={() => navigate('/login?next=/settings')}>
+                    {t('auth.gate.cta')}
+                  </button>
+                </div>
               </div>
-              <p className="muted small">{t('settings.linkEmailDesc')}</p>
-              <form className="stack" onSubmit={doLink} style={{ gap: 14 }}>
-                <div className="field">
-                  <label className="field-label">{t('login.email')}</label>
-                  <input
-                    className="input"
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                  />
+            ) : (
+              <>
+                <div className="meta-pill" style={{ alignSelf: 'flex-start' }}>
+                  <IconDot />
+                  {t('settings.anonymousBadge')}
                 </div>
-                <div className="field">
-                  <label className="field-label">{t('login.password')}</label>
-                  <input
-                    className="input"
-                    type="password"
-                    required
-                    minLength={8}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={t('login.passwordHint')}
-                  />
-                </div>
-                {error && <div className="form-error">{error}</div>}
-                <button className="btn btn-primary" type="submit" disabled={busy}>
-                  {t('settings.linkEmail')}
-                </button>
-                <span className="faint small">{t('settings.linkEmailSafety')}</span>
-              </form>
-            </>
+                <p className="muted small">{t('settings.linkEmailDesc')}</p>
+                <form className="stack" onSubmit={doLink} style={{ gap: 14 }}>
+                  <div className="field">
+                    <label className="field-label">{t('login.email')}</label>
+                    <input
+                      className="input"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                    />
+                  </div>
+                  <div className="field">
+                    <label className="field-label">{t('login.password')}</label>
+                    <input
+                      className="input"
+                      type="password"
+                      required
+                      minLength={8}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={t('login.passwordHint')}
+                    />
+                  </div>
+                  {error && <div className="form-error">{error}</div>}
+                  <button className="btn btn-primary" type="submit" disabled={busy}>
+                    {t('settings.linkEmail')}
+                  </button>
+                  <span className="faint small">{t('settings.linkEmailSafety')}</span>
+                </form>
+              </>
+            )
           ) : (
             <>
               <div className="row">
@@ -193,45 +204,47 @@ export function SettingsPage() {
           )}
         </section>
 
-        {/* ---------- profile ---------- */}
-        <section className="stack" style={{ marginBottom: 40 }}>
-          <span className="control-label">{t('settings.profile')}</span>
-          <div className="row">
-            <CatAvatar presetId="orange-tabby" size={52} />
-            <form
-              className="stack flex-1"
-              onSubmit={doSaveProfile}
-              style={{ gap: 12 }}
-              id="profile-form"
-            >
-              <div className="field">
-                <label className="field-label">{t('profile.name')}</label>
-                <input
-                  className="input"
-                  value={userName}
-                  maxLength={30}
-                  onChange={(e) => setUserName(e.target.value)}
-                  placeholder={lang === 'zh' ? '旅行者' : 'Explorer'}
-                />
-              </div>
-              <div className="field">
-                <label className="field-label">
-                  {t('settings.bio')} <span className="opt">({t('common.optional')})</span>
-                </label>
-                <textarea
-                  className="textarea"
-                  maxLength={200}
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  placeholder={t('settings.bioPh')}
-                />
-              </div>
-            </form>
-          </div>
-          <button className="btn btn-ghost" type="submit" form="profile-form" disabled={busy}>
-            {t('common.save')}
-          </button>
-        </section>
+        {/* ---------- profile (signed-in users only) ---------- */}
+        {registered && (
+          <section className="stack" style={{ marginBottom: 40 }}>
+            <span className="control-label">{t('settings.profile')}</span>
+            <div className="row">
+              <CatAvatar presetId="orange-tabby" size={52} />
+              <form
+                className="stack flex-1"
+                onSubmit={doSaveProfile}
+                style={{ gap: 12 }}
+                id="profile-form"
+              >
+                <div className="field">
+                  <label className="field-label">{t('profile.name')}</label>
+                  <input
+                    className="input"
+                    value={userName}
+                    maxLength={30}
+                    onChange={(e) => setUserName(e.target.value)}
+                    placeholder={lang === 'zh' ? '旅行者' : 'Explorer'}
+                  />
+                </div>
+                <div className="field">
+                  <label className="field-label">
+                    {t('settings.bio')} <span className="opt">({t('common.optional')})</span>
+                  </label>
+                  <textarea
+                    className="textarea"
+                    maxLength={200}
+                    value={bio}
+                    onChange={(e) => setBio(e.target.value)}
+                    placeholder={t('settings.bioPh')}
+                  />
+                </div>
+              </form>
+            </div>
+            <button className="btn btn-ghost" type="submit" form="profile-form" disabled={busy}>
+              {t('common.save')}
+            </button>
+          </section>
+        )}
 
         {/* ---------- language ---------- */}
         <section className="stack" style={{ marginBottom: 40 }}>

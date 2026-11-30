@@ -31,9 +31,10 @@ export function useFollowMutation() {
           profile: { ...old.profile, followers: data.followers, followedByMe: data.following },
         };
       });
-      // the following-scope feed changes with every follow
+      // the following-scope feed & starfield change with every follow
       queryClient.invalidateQueries({ queryKey: ['feed', 'latest', 'all'] });
       queryClient.invalidateQueries({ queryKey: ['feed'] });
+      queryClient.invalidateQueries({ queryKey: ['starfield'] });
     },
   });
 }

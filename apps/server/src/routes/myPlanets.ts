@@ -2,14 +2,15 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { and, eq } from 'drizzle-orm';
 import { SavePlanetRequestSchema, UpdateVisibilityRequestSchema } from '@cat-planet/shared';
-import { requireUser } from '../auth';
+import { requireRegisteredUser } from '../auth';
+import { rateLimit } from '../middleware/rateLimit';
 import { createDb } from '../db';
 import { cats, planets } from '../db/schema';
 import type { AppEnv } from '../env';
 import { contentHash, decodeThumbnail, thumbnailUrl } from '../thumbs';
 
 export const myPlanetsRoute = new Hono<AppEnv>()
-  .use(requireUser)
+  .use(requireRegisteredUser)
   .get('/', async (c) => {
     const db = createDb(c.env);
     const rows = await db
@@ -31,7 +32,7 @@ export const myPlanetsRoute = new Hono<AppEnv>()
       })),
     });
   })
-  .put('/:id', zValidator('json', SavePlanetRequestSchema), async (c) => {
+  .put('/:id', rateLimit(20, 60_000), zValidator('json', SavePlanetRequestSchema), async (c) => {
     const userId = c.get('userId');
     const id = c.req.param('id');
     const body = c.req.valid('json');

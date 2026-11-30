@@ -2,13 +2,14 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { and, eq } from 'drizzle-orm';
 import { SaveCatRequestSchema } from '@cat-planet/shared';
-import { requireUser } from '../auth';
+import { requireRegisteredUser } from '../auth';
+import { rateLimit } from '../middleware/rateLimit';
 import { createDb } from '../db';
 import { cats } from '../db/schema';
 import type { AppEnv } from '../env';
 
 export const catsRoute = new Hono<AppEnv>()
-  .use(requireUser)
+  .use(requireRegisteredUser)
   .get('/', async (c) => {
     const db = createDb(c.env);
     const rows = await db
@@ -33,7 +34,7 @@ export const catsRoute = new Hono<AppEnv>()
       })),
     });
   })
-  .put('/:id', zValidator('json', SaveCatRequestSchema), async (c) => {
+  .put('/:id', rateLimit(30, 60_000), zValidator('json', SaveCatRequestSchema), async (c) => {
     const userId = c.get('userId');
     const id = c.req.param('id');
     const body = c.req.valid('json');
