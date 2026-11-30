@@ -26,7 +26,9 @@ export function NavBar() {
   const planets = useStore((s) => s.planets);
   const userName = useStore((s) => s.userName);
   const setUserName = useStore((s) => s.setUserName);
+  const sessionUser = useStore((s) => s.sessionUser);
   const isLoggedIn = useIsLoggedIn();
+  const isAdmin = Boolean(sessionUser?.registered && sessionUser.role === 'admin');
   const profileRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -140,6 +142,17 @@ export function NavBar() {
                   >
                     {t('settings.title')}
                   </button>
+                  {isAdmin && (
+                    <button
+                      className="btn btn-primary w-full mt-1"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        navigate('/admin');
+                      }}
+                    >
+                      {t('nav.admin')}
+                    </button>
+                  )}
                 </div>
               )}
             </div>

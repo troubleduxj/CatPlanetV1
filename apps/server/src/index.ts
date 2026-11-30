@@ -6,6 +6,7 @@ import { catsRoute } from './routes/cats';
 import { myPlanetsRoute } from './routes/myPlanets';
 import { communityRoute } from './routes/community';
 import { profileRoute } from './routes/profile';
+import { adminRoute } from './routes/admin';
 import type { AppEnv } from './env';
 
 const app = new Hono<AppEnv>();
@@ -39,6 +40,7 @@ app.route('/me/cats', catsRoute);
 app.route('/me/planets', myPlanetsRoute);
 app.route('/', communityRoute);
 app.route('/', profileRoute);
+app.route('/admin', adminRoute);
 
 /* R2 bucket binding exercised in M3 (thumbnails). D1 migrations: `pnpm --filter @cat-planet/server db:migrate:local` */
 

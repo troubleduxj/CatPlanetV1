@@ -70,6 +70,10 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 # 设置为生产密钥（会提示粘贴）
 wrangler secret put AUTH_SECRET
+
+# 配置超级管理员邮箱白名单（逗号分隔，可访问 /#/admin 用户管理后台）
+wrangler secret put ADMIN_EMAILS
+# 例如输入：your-email@example.com
 ```
 
 ---

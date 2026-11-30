@@ -29,6 +29,8 @@ export function LoginPage() {
         return t('login.error.invalidCredentials');
       case 'rate_limited':
         return t('login.error.rateLimited');
+      case 'account_disabled':
+        return t('login.error.disabled');
       default:
         return t('login.error.generic');
     }
@@ -43,13 +45,16 @@ export function LoginPage() {
       else await register(email.trim(), password);
       navigate(safeNext, { replace: true });
     } catch (err) {
-      const code = err instanceof Error && err.message.includes('409')
-        ? 'email_taken'
-        : err instanceof Error && err.message.includes('401')
-          ? 'invalid_credentials'
-          : err instanceof Error && err.message.includes('429')
-            ? 'rate_limited'
-            : 'generic';
+      const msg = err instanceof Error ? err.message : '';
+      const code = msg.includes('account_disabled')
+        ? 'account_disabled'
+        : msg.includes('409')
+          ? 'email_taken'
+          : msg.includes('401')
+            ? 'invalid_credentials'
+            : msg.includes('429')
+              ? 'rate_limited'
+              : 'generic';
       setError(errorText(code));
     } finally {
       setBusy(false);

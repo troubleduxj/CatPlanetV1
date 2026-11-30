@@ -17,6 +17,8 @@ export interface Bindings {
   MAIL_FROM?: string;
   /** Public web app origin for reset links, e.g. "https://cat-planet-web.pages.dev" */
   WEB_ORIGIN?: string;
+  /** Comma-separated super-admin email allowlist (wrangler secret or vars) */
+  ADMIN_EMAILS?: string;
 }
 
 export interface Variables {
@@ -33,4 +35,19 @@ export function tokenTtlSeconds(env: Bindings): number {
   const days = Number(env.AUTH_TOKEN_TTL_DAYS);
   const validDays = Number.isFinite(days) && days >= 1 && days <= 365 ? days : 30;
   return Math.floor(validDays * 24 * 60 * 60);
+}
+
+export function parseAdminEmails(raw?: string): Set<string> {
+  if (!raw) return new Set();
+  return new Set(
+    raw
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
+  );
+}
+
+export function isAdminEmail(env: Bindings, email: string | null | undefined): boolean {
+  if (!email) return false;
+  return parseAdminEmails(env.ADMIN_EMAILS).has(email.trim().toLowerCase());
 }
