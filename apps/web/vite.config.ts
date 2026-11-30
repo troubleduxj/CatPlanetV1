@@ -26,6 +26,15 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png}'],
         runtimeCaching: [
           {
+            // self-hosted variable fonts — immutable per content hash
+            urlPattern: /\.woff2$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'cp-fonts',
+              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 },
+            },
+          },
+          {
             // planet thumbnails — immutable per content hash
             urlPattern: /\/thumbs\//,
             handler: 'CacheFirst',

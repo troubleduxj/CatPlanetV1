@@ -20,8 +20,8 @@
   --rose: #e58f8f;
   --sage: #8fbc98;
   --danger: #d97a6c;
-  --font-display: 'Fraunces', Georgia, 'Songti SC', 'Noto Serif SC', 'SimSun', serif;
-  --font-body: 'Inter', system-ui, -apple-system, 'PingFang SC', 'Hiragino Sans GB',
+  --font-display: 'Fraunces Variable', 'Fraunces', Georgia, 'Songti SC', 'Noto Serif SC', 'SimSun', serif;
+  --font-body: 'Inter Variable', 'Inter', system-ui, -apple-system, 'PingFang SC', 'Hiragino Sans GB',
     'Microsoft YaHei', sans-serif;
   --shadow-1: 0 4px 18px rgba(2, 4, 10, 0.45);
   --shadow-2: 0 18px 50px rgba(2, 4, 10, 0.55);

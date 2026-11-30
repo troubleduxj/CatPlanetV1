@@ -6,6 +6,9 @@ import App from './App';
 import { I18nProvider } from './i18n';
 import { useStore } from './store/useStore';
 import { syncOnBoot } from './api/sync';
+import '@fontsource-variable/fraunces/wght.css';
+import '@fontsource-variable/fraunces/wght-italic.css';
+import '@fontsource-variable/inter/wght.css';
 import './styles/global.css';
 
 const queryClient = new QueryClient({
