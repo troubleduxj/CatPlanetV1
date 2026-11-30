@@ -5,6 +5,7 @@ import { buildStarfieldItems, type StarfieldPlanetItem } from '../three/starfiel
 import { PlanetCard, type PlanetCardData } from '../components/PlanetCard';
 import { PlanetDetailModal, type DetailPayload } from '../components/PlanetDetailModal';
 import { CatAvatar } from '../components/CatAvatar';
+import { buildLoginPath, useIsLoggedIn } from '../components/AuthGate';
 import { useI18n } from '../i18n';
 import { useFeed, useLikeMutation, useStarfield, type FeedSort } from '../api/feed';
 import { useFollowMutation } from '../api/profile';
@@ -46,6 +47,7 @@ export function ExplorePage() {
 
   const likeMutation = useLikeMutation();
   const followMutation = useFollowMutation();
+  const isLoggedIn = useIsLoggedIn();
   const ownPlanets = useStore((s) => s.planets);
   const ownCats = useStore((s) => s.cats);
   const userName = useStore((s) => s.userName);
@@ -76,19 +78,19 @@ export function ExplorePage() {
 
   const starfieldItems = useMemo<StarfieldPlanetItem[]>(() => {
     const base = buildStarfieldItems({
-      ownPlanets: scope === 'following' ? [] : ownPlanets,
-      ownCats,
-      ownerName: userName || undefined,
+      ownPlanets: !isLoggedIn || scope === 'following' ? [] : ownPlanets,
+      ownCats: isLoggedIn ? ownCats : [],
+      ownerName: isLoggedIn ? userName || undefined : undefined,
       communityCards: starfieldCommunity,
       themeFilter: filter,
       includeSamplesFallback: scope === 'all',
     });
     return base.map((item) => {
-      if (!item.isSample) return item;
+      if (!item.isSample || !isLoggedIn) return item;
       const localLiked = Boolean(sampleLikes[item.id]);
       return localLiked ? { ...item, liked: true, likes: item.likes + 1 } : item;
     });
-  }, [scope, ownPlanets, ownCats, userName, starfieldCommunity, filter, sampleLikes]);
+  }, [isLoggedIn, scope, ownPlanets, ownCats, userName, starfieldCommunity, filter, sampleLikes]);
 
   const ownInConstellation = useMemo(
     () => starfieldItems.find((i) => i.isOwn) ?? null,
@@ -136,6 +138,11 @@ export function ExplorePage() {
 
   const handleLike = useCallback(
     (id: string, nextLiked: boolean) => {
+      if (!isLoggedIn) {
+        pushToast(t('auth.toast.loginToBless'), 'info');
+        navigate(buildLoginPath('/explore'));
+        return Promise.resolve();
+      }
       const target = starfieldItems.find((i) => i.id === id);
       if (nextLiked) setBurstTick((n) => n + 1);
       if (target?.isSample || id.startsWith('sp-')) {
@@ -144,7 +151,19 @@ export function ExplorePage() {
       }
       return likeMutation.mutateAsync({ id, like: nextLiked }).catch(() => undefined);
     },
-    [likeMutation, starfieldItems],
+    [isLoggedIn, pushToast, t, navigate, likeMutation, starfieldItems],
+  );
+
+  const handleFollow = useCallback(
+    (handle: string, follow: boolean) => {
+      if (!isLoggedIn) {
+        pushToast(t('auth.toast.loginToFollow'), 'info');
+        navigate(buildLoginPath('/explore'));
+        return Promise.resolve();
+      }
+      return followMutation.mutateAsync({ handle, follow }).catch(() => undefined);
+    },
+    [isLoggedIn, pushToast, t, navigate, followMutation],
   );
 
   const openDetail = (d: PlanetCardData) => setDetail({ ...d });
@@ -237,7 +256,14 @@ export function ExplorePage() {
 
             <button
               className={`chip ${scope === 'following' ? 'selected' : ''}`}
-              onClick={() => setScope(scope === 'following' ? 'all' : 'following')}
+              onClick={() => {
+                if (!isLoggedIn && scope !== 'following') {
+                  pushToast(t('auth.toast.loginToFollow'), 'info');
+                  navigate(buildLoginPath('/explore'));
+                  return;
+                }
+                setScope(scope === 'following' ? 'all' : 'following');
+              }}
               title={t('explore.scopeHint')}
             >
               {t('explore.scopeFollowing')}
@@ -413,12 +439,7 @@ export function ExplorePage() {
                           style={{ marginTop: 0 }}
                           disabled={followMutation.isPending}
                           onClick={() =>
-                            followMutation
-                              .mutateAsync({
-                                handle: focusedItem.creatorHandle!,
-                                follow: !focusedItem.followedByMe,
-                              })
-                              .catch(() => undefined)
+                            handleFollow(focusedItem.creatorHandle!, !focusedItem.followedByMe)
                           }
                         >
                           {focusedItem.followedByMe ? t('profile.following') : t('profile.follow')}
@@ -491,8 +512,7 @@ export function ExplorePage() {
                         onFollow={
                           followMutation.isPending
                             ? undefined
-                            : (handle, follow) =>
-                                followMutation.mutateAsync({ handle, follow }).catch(() => undefined)
+                            : (handle, follow) => handleFollow(handle, follow)
                         }
                       />
                     </Reveal>

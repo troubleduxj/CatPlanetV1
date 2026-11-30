@@ -6,6 +6,7 @@ import { pushCat } from '../api/sync';
 import { CAT_PRESETS, FUR_COLORS, PERSONALITIES } from '../data/presets';
 import { CatAvatar } from '../components/CatAvatar';
 import { CatMorphEditor } from '../components/CatMorphEditor';
+import { AuthGate, useIsLoggedIn } from '../components/AuthGate';
 import { CatTurntable } from '../three/CatTurntable';
 import { generateHarmoniousCatLook } from '../lib/catMorph';
 import {
@@ -52,6 +53,7 @@ function compressImage(file: File, maxDim = 512): Promise<string> {
 export function CreatePage() {
   const { t } = useI18n();
   const navigate = useNavigate();
+  const isLoggedIn = useIsLoggedIn();
   const draft = useStore((s) => s.draft);
   const setDraft = useStore((s) => s.setDraft);
   const addCat = useStore((s) => s.addCat);
@@ -59,6 +61,10 @@ export function CreatePage() {
   const [error, setError] = useState('');
   const [dragOver, setDragOver] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  if (!isLoggedIn) {
+    return <AuthGate />;
+  }
 
   const d = draft ?? { type: 'real' as CatTypeId, personality: [], presetId: 'orange-tabby' as PresetId };
 

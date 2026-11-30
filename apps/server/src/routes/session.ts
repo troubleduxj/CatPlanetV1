@@ -46,36 +46,29 @@ async function respondWithToken(
 }
 
 /**
- * POST /session — anonymous identity bootstrap.
- * With a valid Bearer token: returns the existing user + a refreshed token.
- * Without: creates a user row and issues a token.
+ * POST /session — verify & refresh an existing session token.
+ * Anonymous auto-creation is disabled so unauthenticated guests stay read-only
+ * and cannot create spam rows in D1.
  */
 export const sessionRoute = new Hono<AppEnv>()
   .post(
     '/',
     zValidator('json', SessionBootstrapSchema.optional()),
     async (c) => {
-      const body = c.req.valid('json') ?? {};
       const db = createDb(c.env);
-      const now = Date.now();
 
       const header = c.req.header('Authorization') ?? '';
       const token = header.startsWith('Bearer ') ? header.slice(7) : '';
       const existing = token ? await verifySessionPayload(c.env, token) : null;
-
-      if (existing) {
-        const [row] = await db.select().from(users).where(eq(users.id, existing.userId)).limit(1);
-        if (!row || row.tokenVersion !== existing.tokenVersion) {
-          return c.json({ error: 'unknown_user' }, 401);
-        }
-        return respondWithToken(c, row.id, toSessionUser(row), row.tokenVersion);
+      if (!existing) {
+        return c.json({ error: 'auth_required' }, 401);
       }
 
-      const userId = crypto.randomUUID();
-      const displayName = body.displayName?.trim() || 'Traveler';
-      await db.insert(users).values({ id: userId, displayName, createdAt: now });
-      const [row] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-      return respondWithToken(c, userId, toSessionUser(row), row.tokenVersion);
+      const [row] = await db.select().from(users).where(eq(users.id, existing.userId)).limit(1);
+      if (!row || row.tokenVersion !== existing.tokenVersion) {
+        return c.json({ error: 'unknown_user' }, 401);
+      }
+      return respondWithToken(c, row.id, toSessionUser(row), row.tokenVersion);
     },
   )
 

@@ -9,7 +9,8 @@ import {
   StarfieldResponseSchema,
   type FeedPlanet,
 } from '@cat-planet/shared';
-import { optionalUser, requireUser } from '../auth';
+import { optionalUser, requireRegisteredUser } from '../auth';
+import { rateLimit } from '../middleware/rateLimit';
 import { createDb } from '../db';
 import { cats, comments, follows, likes, planets, users } from '../db/schema';
 import { CreateCommentRequestSchema, CommentSchema, type Comment } from '@cat-planet/shared';
@@ -254,13 +255,13 @@ export const communityRoute = new Hono<AppEnv>()
     },
   )
 
-  /* ---------- likes ---------- */
-  .post('/planets/:id/like', requireUser, async (c) => {
+  /* ---------- likes (registered logged-in users only + rate-limited) ---------- */
+  .post('/planets/:id/like', requireRegisteredUser, rateLimit(30, 60_000), async (c) => {
     const planetId = c.req.param('id');
     const userId = c.get('userId');
     const db = createDb(c.env);
     const [planet] = await db.select().from(planets).where(eq(planets.id, planetId)).limit(1);
-    if (!planet) return c.json({ error: 'not_found' }, 404);
+    if (!planet || planet.visibility !== 'public') return c.json({ error: 'not_found' }, 404);
 
     const ins = await db
       .insert(likes)
@@ -280,7 +281,7 @@ export const communityRoute = new Hono<AppEnv>()
       .limit(1);
     return c.json(LikeResponseSchema.parse({ planetId, likeCount: row.likeCount, likedByMe: true }));
   })
-  .delete('/planets/:id/like', requireUser, async (c) => {
+  .delete('/planets/:id/like', requireRegisteredUser, rateLimit(30, 60_000), async (c) => {
     const planetId = c.req.param('id');
     const userId = c.get('userId');
     const db = createDb(c.env);
@@ -378,7 +379,8 @@ export const communityRoute = new Hono<AppEnv>()
 
   .post(
     '/planets/:id/comments',
-    requireUser,
+    requireRegisteredUser,
+    rateLimit(15, 60_000),
     zValidator('json', CreateCommentRequestSchema),
     async (c) => {
       const planetId = c.req.param('id');
@@ -421,7 +423,7 @@ export const communityRoute = new Hono<AppEnv>()
     },
   )
 
-  .delete('/comments/:id', requireUser, async (c) => {
+  .delete('/comments/:id', requireRegisteredUser, async (c) => {
     const commentId = c.req.param('id');
     const userId = c.get('userId');
     const db = createDb(c.env);

@@ -20,6 +20,7 @@ export const en = {
   'nav.explore': 'Starfield',
   'nav.collection': 'My Planets',
   'nav.profile': 'Profile',
+  'nav.login': 'Sign in',
   'nav.tagline': 'They never left — they returned to Cat Planet',
 
   // landing
@@ -429,7 +430,24 @@ export const en = {
   'login.passwordHint': 'At least 8 characters',
   'login.submitLogin': 'Sign in',
   'login.submitRegister': 'Create my account',
-  'login.note': 'Anonymous browsing stays fully available — an account only adds cloud sync.',
+  'login.note': 'Guests can freely explore the starfield; sign in to build planets, send starlight, and leave messages.',
+
+  // auth gate & read-only guest notices
+  'auth.gate.kicker': 'Account required',
+  'auth.gate.createTitle': 'Sign in to light your cat’s star',
+  'auth.gate.createDesc':
+    'Guests can freely explore the 3D starfield and visit public courtyards. To protect this quiet sky from spam, please sign in before creating planets, sending starlight, or leaving messages.',
+  'auth.gate.collectionTitle': 'Sign in to view & manage your planets',
+  'auth.gate.collectionDesc':
+    'Your cats and planets stay safely synced to your account. Sign in or create a free account to build and revisit your own sanctuary.',
+  'auth.gate.cta': 'Sign in / Create account',
+  'auth.gate.browse': 'Explore the Starfield',
+  'auth.toast.loginToBless': 'Please sign in to send starlight',
+  'auth.toast.loginToFollow': 'Please sign in to follow guardians',
+  'auth.toast.loginToCreate': 'Please sign in to create or save planets',
+  'auth.cta.loginToBless': 'Sign in to send starlight',
+  'auth.settings.guestDesc':
+    'You are browsing in read-only guest mode. Sign in or create a free account to build planets, send starlight, and leave messages.',
   'login.error.emailTaken': 'This email is already registered.',
   'login.error.invalidCredentials': 'Email or password is incorrect.',
   'login.error.rateLimited': 'Too many attempts — wait a minute and try again.',

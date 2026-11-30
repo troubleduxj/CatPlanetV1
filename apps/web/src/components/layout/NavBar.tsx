@@ -4,7 +4,8 @@ import { useI18n } from '../../i18n';
 import { useStore } from '../../store/useStore';
 import { pushDisplayName } from '../../api/sync';
 import { CatAvatar } from '../CatAvatar';
-import { IconHome, IconCompass, IconLayers, IconMenu, IconPaw, IconX } from '../ui/Icons';
+import { buildLoginPath, useIsLoggedIn } from '../AuthGate';
+import { IconHome, IconCompass, IconLayers, IconMenu, IconPaw, IconUser, IconX } from '../ui/Icons';
 
 function Logo() {
   return (
@@ -25,6 +26,7 @@ export function NavBar() {
   const planets = useStore((s) => s.planets);
   const userName = useStore((s) => s.userName);
   const setUserName = useStore((s) => s.setUserName);
+  const isLoggedIn = useIsLoggedIn();
   const profileRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -86,60 +88,70 @@ export function NavBar() {
             </button>
           </div>
 
-          <div style={{ position: 'relative' }} ref={profileRef}>
-            <button
-              className="icon-btn profile-btn"
-              onClick={() => setProfileOpen((v) => !v)}
-              aria-label={t('nav.profile')}
-              style={{ padding: 0, overflow: 'hidden' }}
-            >
-              <CatAvatar presetId={cats[0]?.presetId ?? 'orange-tabby'} size={40} ring={false} />
-            </button>
+          {isLoggedIn ? (
+            <div style={{ position: 'relative' }} ref={profileRef}>
+              <button
+                className="icon-btn profile-btn"
+                onClick={() => setProfileOpen((v) => !v)}
+                aria-label={t('nav.profile')}
+                style={{ padding: 0, overflow: 'hidden' }}
+              >
+                <CatAvatar presetId={cats[0]?.presetId ?? 'orange-tabby'} size={40} ring={false} />
+              </button>
 
-            {profileOpen && (
-              <div className="popover">
-                <div className="popover-row">
-                  <CatAvatar presetId={cats[0]?.presetId ?? 'orange-tabby'} size={44} />
-                  <div>
-                    <div style={{ fontFamily: 'var(--font-display)', fontSize: 16 }}>
-                      {userName || (lang === 'zh' ? '旅行者' : 'Explorer')}
+              {profileOpen && (
+                <div className="popover">
+                  <div className="popover-row">
+                    <CatAvatar presetId={cats[0]?.presetId ?? 'orange-tabby'} size={44} />
+                    <div>
+                      <div style={{ fontFamily: 'var(--font-display)', fontSize: 16 }}>
+                        {userName || (lang === 'zh' ? '旅行者' : 'Explorer')}
+                      </div>
+                      <div className="faint small">{t('profile.title')}</div>
                     </div>
-                    <div className="faint small">{t('profile.title')}</div>
                   </div>
+                  <div className="popover-stats">
+                    <div className="stat-chip">
+                      <b>{planets.length}</b>
+                      <span>{t('profile.stats.planets')}</span>
+                    </div>
+                    <div className="stat-chip">
+                      <b>{cats.length}</b>
+                      <span>{t('profile.stats.cats')}</span>
+                    </div>
+                  </div>
+                  <label className="field-label">{t('profile.name')}</label>
+                  <input
+                    className="input"
+                    value={userName}
+                    placeholder={lang === 'zh' ? '旅行者' : 'Explorer'}
+                    onChange={(e) => {
+                      setUserName(e.target.value);
+                      if (e.target.value.trim()) pushDisplayName(e.target.value).catch(() => undefined);
+                    }}
+                  />
+                  <div className="faint small mt-1">{t('profile.hint')}</div>
+                  <button
+                    className="btn btn-ghost w-full mt-2"
+                    onClick={() => {
+                      setProfileOpen(false);
+                      navigate('/settings');
+                    }}
+                  >
+                    {t('settings.title')}
+                  </button>
                 </div>
-                <div className="popover-stats">
-                  <div className="stat-chip">
-                    <b>{planets.length}</b>
-                    <span>{t('profile.stats.planets')}</span>
-                  </div>
-                  <div className="stat-chip">
-                    <b>{cats.length}</b>
-                    <span>{t('profile.stats.cats')}</span>
-                  </div>
-                </div>
-                <label className="field-label">{t('profile.name')}</label>
-                <input
-                  className="input"
-                  value={userName}
-                  placeholder={lang === 'zh' ? '旅行者' : 'Explorer'}
-                  onChange={(e) => {
-                    setUserName(e.target.value);
-                    if (e.target.value.trim()) pushDisplayName(e.target.value).catch(() => undefined);
-                  }}
-                />
-                <div className="faint small mt-1">{t('profile.hint')}</div>
-                <button
-                  className="btn btn-ghost w-full mt-2"
-                  onClick={() => {
-                    setProfileOpen(false);
-                    navigate('/settings');
-                  }}
-                >
-                  {t('settings.title')}
-                </button>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          ) : (
+            <button
+              className="btn btn-ghost btn-sm nav-login-btn"
+              onClick={() => navigate(buildLoginPath(`${location.pathname}${location.search}`))}
+            >
+              <IconUser width={15} height={15} />
+              <span>{t('nav.login')}</span>
+            </button>
+          )}
 
           <button
             className="icon-btn nav-burger"

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Modal } from './ui/Modal';
 import { PlanetScene } from '../three/PlanetScene';
 import { CatAvatar } from './CatAvatar';
+import { buildLoginPath, useIsLoggedIn } from './AuthGate';
 import { THEMES } from '../data/themes';
 import { useI18n } from '../i18n';
 import { CommentsPanel } from './CommentsPanel';
@@ -38,6 +39,8 @@ export function PlanetDetailModal({
 }) {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
+  const location = useLocation();
+  const isLoggedIn = useIsLoggedIn();
   const [isLiked, setIsLiked] = useState(data.liked ?? false);
   const [likeCount, setLikeCount] = useState(data.likes);
   const [rotate, setRotate] = useState(true);
@@ -45,6 +48,7 @@ export function PlanetDetailModal({
   const [catBehaviorMode, setCatBehaviorMode] = useState<CatBehaviorMode>('roam');
 
   const theme = THEMES[data.config.theme];
+  const isSample = data.id.startsWith('sp-');
 
   return (
     <Modal onClose={onClose}>
@@ -145,25 +149,38 @@ export function PlanetDetailModal({
               )}
             </div>
 
-            {!data.origin && <CommentsPanel planetId={data.id} compact />}
+            {!data.origin && !isSample && <CommentsPanel planetId={data.id} compact />}
 
             <div className="stack mt-1" style={{ gap: 10 }}>
               {data.creator && onLike && (
-                <button
-                  className={`btn ${isLiked ? 'btn-primary' : 'btn-ghost'} w-full`}
-                  onClick={() => {
-                    const next = !isLiked;
-                    setIsLiked(next);
-                    setLikeCount((n) => Math.max(0, n + (next ? 1 : -1)));
-                    Promise.resolve(onLike(data.id, next)).catch(() => {
-                      setIsLiked(!next);
-                      setLikeCount((n) => Math.max(0, n + (next ? -1 : 1)));
-                    });
-                  }}
-                >
-                  <IconHeart fill={isLiked ? 'currentColor' : 'none'} />
-                  {t('explore.like')}
-                </button>
+                isLoggedIn ? (
+                  <button
+                    className={`btn ${isLiked ? 'btn-primary' : 'btn-ghost'} w-full`}
+                    onClick={() => {
+                      const next = !isLiked;
+                      setIsLiked(next);
+                      setLikeCount((n) => Math.max(0, n + (next ? 1 : -1)));
+                      Promise.resolve(onLike(data.id, next)).catch(() => {
+                        setIsLiked(!next);
+                        setLikeCount((n) => Math.max(0, n + (next ? -1 : 1)));
+                      });
+                    }}
+                  >
+                    <IconHeart fill={isLiked ? 'currentColor' : 'none'} />
+                    {t('explore.like')}
+                  </button>
+                ) : (
+                  <button
+                    className="btn btn-ghost w-full"
+                    onClick={() => {
+                      onClose();
+                      navigate(buildLoginPath(`${location.pathname}${location.search}`));
+                    }}
+                  >
+                    <IconHeart fill="none" />
+                    {t('auth.cta.loginToBless')}
+                  </button>
+                )
               )}
               <button
                 className="btn btn-ghost w-full"

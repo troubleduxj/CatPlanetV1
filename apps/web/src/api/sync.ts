@@ -1,4 +1,4 @@
-import { ensureSession, api, getMyCats, getMyPlanets } from './client';
+import { ensureSession, api, clearToken, getMyCats, getMyPlanets, getToken } from './client';
 import { useStore } from '../store/useStore';
 import type { Cat, CatPlanet } from '../types';
 import type { MyCat, MyPlanet } from '@cat-planet/shared';
@@ -93,18 +93,29 @@ export async function pushDisplayName(name: string): Promise<void> {
 }
 
 /**
- * Boot-time sync: local-first merge.
- * 1. ensure an anonymous session exists
- * 2. pull server cats/planets
- * 3. push anything created offline that the server has never seen
- * 4. hydrate the local cache with the merged result
+ * Boot-time sync for signed-in users ONLY.
+ * Unauthenticated guests stay purely read-only (zero anonymous account creation,
+ * zero D1/R2 writes, zero unnecessary boot traffic).
  */
 export async function syncOnBoot(): Promise<{ ok: boolean }> {
+  if (!getToken()) {
+    useStore.getState().setSessionUser(null);
+    return { ok: true };
+  }
   try {
     const store = useStore.getState();
     const user = await ensureSession();
+    if (!user) {
+      store.setSessionUser(null);
+      return { ok: true };
+    }
     store.setUserName(user.displayName);
     store.setSessionUser(user);
+
+    // Legacy anonymous tokens cannot read/write /me/cats or /me/planets until email-linked
+    if (!user.registered) {
+      return { ok: true };
+    }
 
     const server = await Promise.all([getMyCats(), getMyPlanets()]);
     const serverCatIds = new Set(server[0].cats.map((c) => c.id));
@@ -150,7 +161,11 @@ export async function syncOnBoot(): Promise<{ ok: boolean }> {
     useStore.setState({ cats: mergedCats, planets: mergedPlanets });
     return { ok: true };
   } catch (e) {
-    console.warn('[sync] boot sync failed — running in offline mode', e);
+    if (!getToken()) {
+      clearToken();
+      useStore.getState().setSessionUser(null);
+    }
+    console.warn('[sync] boot sync failed — running in read-only/offline mode', e);
     return { ok: false };
   }
 }

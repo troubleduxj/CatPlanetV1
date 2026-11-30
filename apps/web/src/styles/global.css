@@ -2859,3 +2859,28 @@ input[type='range']::-moz-range-thumb {
     gap: 10px;
   }
 }
+
+/* ---------- Auth Gate & NavBar Guest Sign-in Pill ---------- */
+
+.nav-login-btn {
+  border-color: rgba(236, 191, 96, 0.42);
+  background: rgba(236, 191, 96, 0.1);
+  color: #ffe3a0;
+}
+
+.nav-login-btn:hover {
+  border-color: rgba(242, 197, 102, 0.75);
+  background: rgba(236, 191, 96, 0.2);
+}
+
+.auth-gate-card {
+  max-width: 560px;
+  margin: 24px auto 40px;
+  padding: 44px 32px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line-strong);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(236, 191, 96, 0.1), transparent 56%),
+    rgba(19, 24, 38, 0.72);
+  backdrop-filter: blur(12px);
+}

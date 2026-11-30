@@ -4,6 +4,7 @@ import { CatStarfieldScene } from '../three/CatStarfieldScene';
 import { buildStarfieldItems, type StarfieldPlanetItem } from '../three/starfieldLayout';
 import { PlanetCard, type PlanetCardData } from '../components/PlanetCard';
 import { PlanetDetailModal, type DetailPayload } from '../components/PlanetDetailModal';
+import { buildLoginPath, useIsLoggedIn } from '../components/AuthGate';
 import { SAMPLE_PLANETS } from '../data/samplePlanets';
 import { THEMES } from '../data/themes';
 import { useFeed, useLikeMutation, useStarfield } from '../api/feed';
@@ -36,17 +37,19 @@ export function LandingPage() {
   const [burstTick, setBurstTick] = useState(0);
   const [sampleLikes, setSampleLikes] = useState<Record<string, boolean>>({});
   const likeMutation = useLikeMutation();
+  const isLoggedIn = useIsLoggedIn();
   const planets = useStore((s) => s.planets);
   const cats = useStore((s) => s.cats);
   const userName = useStore((s) => s.userName);
   const pushToast = useUIStore((s) => s.pushToast);
 
-  /* Returning user's latest planet so they always surface first in the starfield */
+  /* Returning logged-in user's latest planet so they always surface first in the starfield */
   const latestPlanet = useMemo(() => {
+    if (!isLoggedIn) return null;
     const own = planets.filter((p) => p.origin !== 'imported');
     if (own.length === 0) return null;
     return [...own].sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null;
-  }, [planets]);
+  }, [isLoggedIn, planets]);
 
   /* Live starfield blend (blessed + newly lit public stars); falls back to samples offline */
   const starfieldQuery = useStarfield('all', 'all', 72);
@@ -63,19 +66,19 @@ export function LandingPage() {
 
   const starfieldItems = useMemo<StarfieldPlanetItem[]>(() => {
     const base = buildStarfieldItems({
-      ownPlanets: planets,
-      ownCats: cats,
-      ownerName: userName || undefined,
+      ownPlanets: isLoggedIn ? planets : [],
+      ownCats: isLoggedIn ? cats : [],
+      ownerName: isLoggedIn ? userName || undefined : undefined,
       communityCards: starfieldSource,
       themeFilter: 'all',
       includeSamplesFallback: true,
     });
     return base.map((item) => {
-      if (!item.isSample) return item;
+      if (!item.isSample || !isLoggedIn) return item;
       const localLiked = Boolean(sampleLikes[item.id]);
       return localLiked ? { ...item, liked: true, likes: item.likes + 1 } : item;
     });
-  }, [planets, cats, userName, starfieldSource, sampleLikes]);
+  }, [isLoggedIn, planets, cats, userName, starfieldSource, sampleLikes]);
 
   const focusedItem = useMemo<StarfieldPlanetItem | null>(() => {
     if (starfieldItems.length === 0) return null;
@@ -108,6 +111,11 @@ export function LandingPage() {
 
   const like = useCallback(
     (id: string, nextLiked: boolean) => {
+      if (!isLoggedIn) {
+        pushToast(t('auth.toast.loginToBless'), 'info');
+        navigate(buildLoginPath('/'));
+        return Promise.resolve();
+      }
       const target = starfieldItems.find((i) => i.id === id);
       if (nextLiked) setBurstTick((n) => n + 1);
       if (target?.isSample || id.startsWith('sp-')) {
@@ -116,7 +124,7 @@ export function LandingPage() {
       }
       return likeMutation.mutateAsync({ id, like: nextLiked }).catch(() => undefined);
     },
-    [likeMutation, starfieldItems],
+    [isLoggedIn, pushToast, t, navigate, likeMutation, starfieldItems],
   );
 
   const handleFocusChange = useCallback((item: StarfieldPlanetItem) => {

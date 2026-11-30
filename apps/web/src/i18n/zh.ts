@@ -22,6 +22,7 @@ export const zh: Record<TranslationKey, string> = {
   'nav.explore': '漫游星空',
   'nav.collection': '我的喵星',
   'nav.profile': '个人资料',
+  'nav.login': '登录 / 注册',
   'nav.tagline': '它们没有离开，只是回到了喵星',
 
   // landing
@@ -431,7 +432,24 @@ export const zh: Record<TranslationKey, string> = {
   'login.passwordHint': '至少 8 位字符',
   'login.submitLogin': '登录',
   'login.submitRegister': '创建我的账号',
-  'login.note': '匿名浏览始终可用——账号只是增加云端同步。',
+  'login.note': '未登录可自由漫游星空与参观庭院；登录后即可建造喵星、送出星光与留言。',
+
+  // auth gate & read-only guest notices
+  'auth.gate.kicker': '请先登录',
+  'auth.gate.createTitle': '登录后，为它点亮一颗专属喵星',
+  'auth.gate.createDesc':
+    '未登录时可自由浏览整片 3D 喵星海与公开庭院。为守护社区安静、避免恶意刷量，创建喵星、送出星光与留言需要先登录账号。',
+  'auth.gate.collectionTitle': '登录后查看与管理你的喵星',
+  'auth.gate.collectionDesc':
+    '你的猫咪档案与星球将安全保存在云端账号中。登录或免费注册后，即可建造并随时回到专属庭院。',
+  'auth.gate.cta': '前往登录 / 注册',
+  'auth.gate.browse': '先漫游大家的喵星',
+  'auth.toast.loginToBless': '请先登录后再送出星光',
+  'auth.toast.loginToFollow': '请先登录后再关注守护者',
+  'auth.toast.loginToCreate': '请先登录后再创建或收藏喵星',
+  'auth.cta.loginToBless': '登录后送出星光',
+  'auth.settings.guestDesc':
+    '当前为游客只读浏览模式。登录或免费注册后，即可建造专属喵星、送出星光并留言互动。',
   'login.error.emailTaken': '这个邮箱已被注册。',
   'login.error.invalidCredentials': '邮箱或密码不正确。',
   'login.error.rateLimited': '尝试次数过多——请稍等一分钟再试。',

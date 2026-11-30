@@ -76,7 +76,7 @@ async function isTokenVersionActive(
   }
 }
 
-/** Guards routes that require an anonymous-but-real identity. */
+/** Guards routes that require a valid session token (used for legacy link-email / logout). */
 export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
   const header = c.req.header('Authorization') ?? '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
@@ -84,6 +84,38 @@ export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
   if (!payload || !(await isTokenVersionActive(c.env, payload))) {
     return c.json({ error: 'unauthorized' }, 401);
   }
+  c.set('userId', payload.userId);
+  await next();
+});
+
+/**
+ * Guards write/interaction routes (creating cats/planets, sending starlight,
+ * commenting, following). Rejects unauthenticated guests (401) and legacy
+ * unverified anonymous accounts without an email (403) to prevent spam & boosting.
+ */
+export const requireRegisteredUser = createMiddleware<AppEnv>(async (c, next) => {
+  const header = c.req.header('Authorization') ?? '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  const payload = token ? await verifySessionPayload(c.env, token) : null;
+  if (!payload) {
+    return c.json({ error: 'unauthorized' }, 401);
+  }
+
+  if (typeof c.env.DB?.prepare === 'function') {
+    const db = createDb(c.env);
+    const [row] = await db
+      .select({ email: users.email, tokenVersion: users.tokenVersion })
+      .from(users)
+      .where(eq(users.id, payload.userId))
+      .limit(1);
+    if (!row || row.tokenVersion !== payload.tokenVersion) {
+      return c.json({ error: 'unauthorized' }, 401);
+    }
+    if (!row.email) {
+      return c.json({ error: 'not_registered' }, 403);
+    }
+  }
+
   c.set('userId', payload.userId);
   await next();
 });
