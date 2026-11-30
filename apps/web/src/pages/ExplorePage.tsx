@@ -1,16 +1,19 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { PlanetCard, type PlanetCardData } from '../components/PlanetCard';
 import { PlanetDetailModal, type DetailPayload } from '../components/PlanetDetailModal';
 import { useI18n } from '../i18n';
 import { useFeed, useLikeMutation, type FeedSort } from '../api/feed';
 import { useFollowMutation } from '../api/profile';
 import { Reveal } from '../components/ui/Reveal';
+import { IconSparkles } from '../components/ui/Icons';
 import type { ThemeId, TranslationKey } from '../types';
 
 const FILTERS: (ThemeId | 'all')[] = ['all', 'forest', 'ocean', 'sakura', 'snow', 'galaxy', 'dream'];
 
 export function ExplorePage() {
   const { t } = useI18n();
+  const navigate = useNavigate();
   const [filter, setFilter] = useState<ThemeId | 'all'>('all');
   const [sort, setSort] = useState<FeedSort>('latest');
   const [scope, setScope] = useState<'all' | 'following'>('all');
@@ -29,11 +32,19 @@ export function ExplorePage() {
   return (
     <main className="page page-pad">
       <div className="container" style={{ paddingBottom: 80 }}>
-        <div className="kicker">{t('nav.explore')}</div>
-        <h1 className="display" style={{ marginTop: 14, marginBottom: 10 }}>
-          {t('explore.title')}
-        </h1>
-        <p className="subtitle">{t('explore.subtitle')}</p>
+        <div className="section-head" style={{ marginBottom: 18 }}>
+          <div>
+            <div className="kicker">{t('nav.explore')}</div>
+            <h1 className="display" style={{ marginTop: 14, marginBottom: 10 }}>
+              {t('explore.title')}
+            </h1>
+            <p className="subtitle">{t('explore.subtitle')}</p>
+          </div>
+          <button className="btn btn-primary" onClick={() => navigate('/create')}>
+            <IconSparkles />
+            {t('explore.createCta')}
+          </button>
+        </div>
 
         {/* theme filters */}
         <div className="chip-row mt-3" style={{ marginBottom: 14 }}>

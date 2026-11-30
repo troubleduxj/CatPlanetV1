@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PlanetScene } from '../three/PlanetScene';
 import { PlanetCard, type PlanetCardData } from '../components/PlanetCard';
@@ -6,9 +6,17 @@ import { PlanetDetailModal, type DetailPayload } from '../components/PlanetDetai
 import { SAMPLE_PLANETS } from '../data/samplePlanets';
 import { useFeed, useLikeMutation } from '../api/feed';
 import { useI18n } from '../i18n';
+import { useStore } from '../store/useStore';
 import { Reveal } from '../components/ui/Reveal';
-import { IconChevronDown, IconPaw, IconSparkles, IconCompass } from '../components/ui/Icons';
-import type { CatBehaviorMode, PlanetConfig, PlanetViewMode } from '../types';
+import {
+  IconBox,
+  IconChevronDown,
+  IconCompass,
+  IconHome,
+  IconPaw,
+  IconSparkles,
+} from '../components/ui/Icons';
+import type { PlanetConfig } from '../types';
 import type { TranslationKey } from '../i18n/en';
 
 const HERO_CONFIG: PlanetConfig = {
@@ -16,16 +24,30 @@ const HERO_CONFIG: PlanetConfig = {
   seed: 305118472,
   timeOfDay: 'dawn',
   building: 'cottage',
-  decorations: ['trees', 'flowers', 'grass', 'pond', 'rocks', 'clouds', 'catcorner', 'butterflies'],
+  decorations: ['trees', 'flowers', 'grass', 'pond', 'lanterns', 'rocks', 'clouds', 'catcorner', 'butterflies'],
 };
+
+const PROMISE_ITEMS = [
+  { key: 'f1', icon: IconPaw },
+  { key: 'f2', icon: IconHome },
+  { key: 'f3', icon: IconBox },
+] as const;
 
 export function LandingPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const [detail, setDetail] = useState<DetailPayload | null>(null);
-  const [heroViewMode, setHeroViewMode] = useState<PlanetViewMode>('orbit');
-  const [heroCatMode, setHeroCatMode] = useState<CatBehaviorMode>('roam');
   const likeMutation = useLikeMutation();
+  const planets = useStore((s) => s.planets);
+  const cats = useStore((s) => s.cats);
+
+  /* Returning user's latest planet so they can visit their own cat in 1 click.
+     First-time visitors (planets.length === 0) are never shown an illogical "Enter Home" CTA! */
+  const latestPlanet = useMemo(() => {
+    if (planets.length === 0) return null;
+    return [...planets].sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null;
+  }, [planets]);
+  const latestCat = latestPlanet ? cats.find((c) => c.id === latestPlanet.catId) : undefined;
 
   /* live community feed (hot first); graceful fallback to demo fixtures offline */
   const feed = useFeed('hot', 'all');
@@ -51,7 +73,7 @@ export function LandingPage() {
 
   return (
     <main className="page">
-      {/* ---------- HERO ---------- */}
+      {/* ---------- 1. HERO: Warm Memorial Core ---------- */}
       <section className="hero">
         <div className="hero-canvas">
           <PlanetScene
@@ -61,53 +83,31 @@ export function LandingPage() {
             catPersonality={['playful', 'affectionate']}
             autoRotate
             heroOffset
-            viewMode={heroViewMode}
-            catBehaviorMode={heroCatMode}
+            viewMode="orbit"
             onCatClick={() => {}}
           />
         </div>
-        <div
-          className="hero-scrim"
-          style={{
-            opacity: heroViewMode === 'courtyard' ? 0 : 1,
-            transition: 'opacity 0.45s ease',
-          }}
-        />
+        <div className="hero-scrim" />
 
+        {/* Quiet honest caption for first-time visitors; direct return pill only if user owns a planet */}
         <div className="hero-mode-bar">
-          {heroViewMode === 'courtyard' && (
-            <div className="behavior-switch" role="group" aria-label="Cat behavior mode">
-              <button
-                className={heroCatMode === 'roam' ? 'active' : ''}
-                onClick={() => setHeroCatMode('roam')}
-              >
-                🐾 {t('planet.catMode.roam')}
-              </button>
-              <button
-                className={heroCatMode === 'stay' ? 'active' : ''}
-                onClick={() => setHeroCatMode('stay')}
-              >
-                💛 {t('planet.catMode.stay')}
-              </button>
-            </div>
+          {latestPlanet ? (
+            <button
+              className="mode-pill mode-pill-accent"
+              onClick={() => navigate(`/planet?id=${latestPlanet.id}`)}
+            >
+              <IconSparkles width={15} height={15} />
+              {t('landing.hero.visitMine', { name: latestCat?.name ?? latestPlanet.name })}
+            </button>
+          ) : (
+            <span className="hero-sample-tag">
+              <span className="dot" />
+              {t('landing.hero.sampleCaption')}
+            </span>
           )}
-          <button
-            className={`mode-pill ${heroViewMode === 'orbit' ? 'mode-pill-accent' : ''}`}
-            onClick={() => setHeroViewMode((m) => (m === 'orbit' ? 'courtyard' : 'orbit'))}
-          >
-            <IconSparkles width={15} height={15} />
-            {heroViewMode === 'orbit' ? t('planet.mode.land') : t('planet.mode.orbit')}
-          </button>
         </div>
 
-        <div
-          className="container hero-container"
-          style={{
-            opacity: heroViewMode === 'courtyard' ? 0 : 1,
-            pointerEvents: heroViewMode === 'courtyard' ? 'none' : undefined,
-            transition: 'opacity 0.35s ease',
-          }}
-        >
+        <div className="container hero-container">
           <div className="hero-content">
             <div className="hero-badge">
               <span className="dot" />
@@ -137,34 +137,40 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* ---------- GALLERY ---------- */}
+      {/* ---------- 2. PROMISE & SERVICE PURPOSE ---------- */}
       <section className="section">
         <div className="container">
           <Reveal>
-            <div className="section-head">
-              <div>
-                <div className="kicker">{t('landing.gallery.kicker')}</div>
-                <h2 className="display mt-1" style={{ marginTop: 14 }}>
-                  {t('landing.gallery.title')}
-                </h2>
-                <p className="subtitle">{t('landing.gallery.subtitle')}</p>
-              </div>
-              <button className="btn btn-quiet" onClick={() => navigate('/explore')}>
-                {t('common.viewAll')} →
-              </button>
+            <div className="promise-head">
+              <div className="kicker">{t('landing.promise.kicker')}</div>
+              <h2 className="display" style={{ marginTop: 14 }}>
+                {t('landing.promise.title')}
+              </h2>
+              <p className="subtitle" style={{ maxWidth: 660 }}>
+                {t('landing.promise.subtitle')}
+              </p>
             </div>
           </Reveal>
-          <div className="card-grid">
-            {gallery.map((g, i) => (
-              <Reveal key={g.id} delay={i * 60}>
-                <PlanetCard data={g} onOpen={openDetail} onLike={like} />
+          <div className="promise-grid">
+            {PROMISE_ITEMS.map(({ key, icon: Icon }, idx) => (
+              <Reveal key={key} delay={idx * 75}>
+                <div className="promise-card">
+                  <div className="promise-icon">
+                    <Icon width={22} height={22} />
+                  </div>
+                  <h3>{t(`landing.promise.${key}.title` as TranslationKey)}</h3>
+                  <p>{t(`landing.promise.${key}.desc` as TranslationKey)}</p>
+                </div>
               </Reveal>
             ))}
           </div>
+          <Reveal delay={180}>
+            <p className="promise-footnote">{t('landing.promise.note')}</p>
+          </Reveal>
         </div>
       </section>
 
-      {/* ---------- HOW IT WORKS ---------- */}
+      {/* ---------- 3. HOW IT WORKS (3 GENTLE STEPS) ---------- */}
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="container">
           <Reveal>
@@ -191,7 +197,34 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* ---------- CTA ---------- */}
+      {/* ---------- 4. ACROSS THE STARFIELD (COMMUNITY MEMORIAL GALLERY) ---------- */}
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="container">
+          <Reveal>
+            <div className="section-head">
+              <div>
+                <div className="kicker">{t('landing.gallery.kicker')}</div>
+                <h2 className="display mt-1" style={{ marginTop: 14 }}>
+                  {t('landing.gallery.title')}
+                </h2>
+                <p className="subtitle">{t('landing.gallery.subtitle')}</p>
+              </div>
+              <button className="btn btn-quiet" onClick={() => navigate('/explore')}>
+                {t('common.viewAll')} →
+              </button>
+            </div>
+          </Reveal>
+          <div className="card-grid">
+            {gallery.map((g, i) => (
+              <Reveal key={g.id} delay={i * 60}>
+                <PlanetCard data={g} onOpen={openDetail} onLike={like} />
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- 5. WARM CLOSING CTA ---------- */}
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="container cta-band">
           <Reveal>

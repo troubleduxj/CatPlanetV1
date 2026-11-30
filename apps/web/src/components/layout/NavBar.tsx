@@ -50,7 +50,6 @@ export function NavBar() {
 
   const links = [
     { to: '/', label: t('nav.home'), icon: IconHome },
-    { to: '/create', label: t('nav.create'), icon: IconPaw },
     { to: '/explore', label: t('nav.explore'), icon: IconCompass },
     { to: '/collection', label: t('nav.collection'), icon: IconLayers },
   ];
