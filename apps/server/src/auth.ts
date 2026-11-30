@@ -2,7 +2,7 @@ import { createMiddleware } from 'hono/factory';
 import { sign, verify } from 'hono/jwt';
 import { eq } from 'drizzle-orm';
 import type { AppEnv } from './env';
-import { authSecret, tokenTtlSeconds } from './env';
+import { authSecret, isAdminEmail, tokenTtlSeconds } from './env';
 import { createDb } from './db';
 import { users } from './db/schema';
 
@@ -54,7 +54,7 @@ export async function verifySessionToken(
 
 /**
  * When backed by a live D1 binding, verify that the token's version matches
- * the user's current `token_version` so revoked JWTs are rejected immediately.
+ * the user's current `token_version` and that the account is not disabled.
  */
 async function isTokenVersionActive(
   env: AppEnv['Bindings'],
@@ -64,14 +64,14 @@ async function isTokenVersionActive(
   try {
     const db = createDb(env);
     const [row] = await db
-      .select({ tokenVersion: users.tokenVersion })
+      .select({ tokenVersion: users.tokenVersion, disabledAt: users.disabledAt })
       .from(users)
       .where(eq(users.id, payload.userId))
       .limit(1);
-    if (!row) return false;
+    if (!row || row.disabledAt !== null) return false;
     return row.tokenVersion === payload.tokenVersion;
   } catch {
-    // Allow graceful degradation if migration 0004 has not yet been applied
+    // Allow graceful degradation if latest migration has not yet been applied
     return true;
   }
 }
@@ -90,8 +90,8 @@ export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
 
 /**
  * Guards write/interaction routes (creating cats/planets, sending starlight,
- * commenting, following). Rejects unauthenticated guests (401) and legacy
- * unverified anonymous accounts without an email (403) to prevent spam & boosting.
+ * commenting, following). Rejects unauthenticated guests (401), disabled accounts
+ * (403 account_disabled), and legacy anonymous accounts without an email (403).
  */
 export const requireRegisteredUser = createMiddleware<AppEnv>(async (c, next) => {
   const header = c.req.header('Authorization') ?? '';
@@ -104,16 +104,66 @@ export const requireRegisteredUser = createMiddleware<AppEnv>(async (c, next) =>
   if (typeof c.env.DB?.prepare === 'function') {
     const db = createDb(c.env);
     const [row] = await db
-      .select({ email: users.email, tokenVersion: users.tokenVersion })
+      .select({
+        email: users.email,
+        tokenVersion: users.tokenVersion,
+        disabledAt: users.disabledAt,
+      })
       .from(users)
       .where(eq(users.id, payload.userId))
       .limit(1);
     if (!row || row.tokenVersion !== payload.tokenVersion) {
       return c.json({ error: 'unauthorized' }, 401);
     }
+    if (row.disabledAt !== null) {
+      return c.json({ error: 'account_disabled' }, 403);
+    }
     if (!row.email) {
       return c.json({ error: 'not_registered' }, 403);
     }
+  }
+
+  c.set('userId', payload.userId);
+  await next();
+});
+
+/**
+ * Guards `/admin/*` endpoints. Requires a valid, active, registered user whose
+ * DB `role === 'admin'` OR whose email is in the `ADMIN_EMAILS` env allowlist.
+ */
+export const requireAdmin = createMiddleware<AppEnv>(async (c, next) => {
+  const header = c.req.header('Authorization') ?? '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  const payload = token ? await verifySessionPayload(c.env, token) : null;
+  if (!payload) {
+    return c.json({ error: 'unauthorized' }, 401);
+  }
+
+  if (typeof c.env.DB?.prepare !== 'function') {
+    return c.json({ error: 'admin_required' }, 403);
+  }
+
+  const db = createDb(c.env);
+  const [row] = await db
+    .select({
+      email: users.email,
+      role: users.role,
+      tokenVersion: users.tokenVersion,
+      disabledAt: users.disabledAt,
+    })
+    .from(users)
+    .where(eq(users.id, payload.userId))
+    .limit(1);
+
+  if (!row || row.tokenVersion !== payload.tokenVersion) {
+    return c.json({ error: 'unauthorized' }, 401);
+  }
+  if (row.disabledAt !== null) {
+    return c.json({ error: 'account_disabled' }, 403);
+  }
+  const hasAdmin = Boolean(row.email) && (row.role === 'admin' || isAdminEmail(c.env, row.email));
+  if (!hasAdmin) {
+    return c.json({ error: 'admin_required' }, 403);
   }
 
   c.set('userId', payload.userId);

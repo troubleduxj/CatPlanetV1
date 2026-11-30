@@ -19,11 +19,13 @@ import { rateLimit } from '../middleware/rateLimit';
 import { createDb } from '../db';
 import { passwordResets, users } from '../db/schema';
 import type { Context } from 'hono';
-import type { AppEnv } from '../env';
+import { isAdminEmail, type AppEnv } from '../env';
 
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
 
-function toSessionUser(row: typeof users.$inferSelect): SessionUser {
+function toSessionUser(env: AppEnv['Bindings'], row: typeof users.$inferSelect): SessionUser {
+  const isAdmin =
+    row.email !== null && (row.role === 'admin' || isAdminEmail(env, row.email));
   return SessionUserSchema.parse({
     id: row.id,
     displayName: row.displayName,
@@ -32,6 +34,7 @@ function toSessionUser(row: typeof users.$inferSelect): SessionUser {
     handle: row.handle ?? null,
     registered: row.email !== null,
     handleChanged: row.handleChanged === 1,
+    role: isAdmin ? 'admin' : 'user',
   });
 }
 
@@ -68,7 +71,10 @@ export const sessionRoute = new Hono<AppEnv>()
       if (!row || row.tokenVersion !== existing.tokenVersion) {
         return c.json({ error: 'unknown_user' }, 401);
       }
-      return respondWithToken(c, row.id, toSessionUser(row), row.tokenVersion);
+      if (row.disabledAt !== null) {
+        return c.json({ error: 'account_disabled' }, 403);
+      }
+      return respondWithToken(c, row.id, toSessionUser(c.env, row), row.tokenVersion);
     },
   )
 
@@ -107,7 +113,7 @@ export const sessionRoute = new Hono<AppEnv>()
       });
 
       const [row] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-      return respondWithToken(c, userId, toSessionUser(row));
+      return respondWithToken(c, userId, toSessionUser(c.env, row));
     },
   )
 
@@ -129,7 +135,10 @@ export const sessionRoute = new Hono<AppEnv>()
       if (!(await verifyPassword(password, row.passwordHash))) {
         return c.json({ error: 'invalid_credentials' }, 401);
       }
-      return respondWithToken(c, row.id, toSessionUser(row), row.tokenVersion);
+      if (row.disabledAt !== null) {
+        return c.json({ error: 'account_disabled' }, 403);
+      }
+      return respondWithToken(c, row.id, toSessionUser(c.env, row), row.tokenVersion);
     },
   )
 
@@ -216,6 +225,7 @@ export const sessionRoute = new Hono<AppEnv>()
 
       const [updated] = await db.select().from(users).where(eq(users.id, resetRow.userId)).limit(1);
       if (!updated) return c.json({ error: 'unknown_user' }, 404);
-      return respondWithToken(c, updated.id, toSessionUser(updated), updated.tokenVersion);
+      if (updated.disabledAt !== null) return c.json({ error: 'account_disabled' }, 403);
+      return respondWithToken(c, updated.id, toSessionUser(c.env, updated), updated.tokenVersion);
     },
   );

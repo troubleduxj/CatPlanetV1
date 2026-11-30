@@ -163,6 +163,9 @@ export const SessionBootstrapSchema = z.object({
 export type SessionBootstrap = z.infer<typeof SessionBootstrapSchema>;
 
 /** The identity attached to a session token. */
+export const UserRoleSchema = z.enum(['user', 'admin']);
+export type UserRole = z.infer<typeof UserRoleSchema>;
+
 export const SessionUserSchema = z.object({
   id: z.string(),
   displayName: z.string(),
@@ -175,6 +178,8 @@ export const SessionUserSchema = z.object({
   registered: z.boolean(),
   /** handle may be changed exactly once */
   handleChanged: z.boolean(),
+  /** 'admin' when granted via DB role or ADMIN_EMAILS allowlist */
+  role: UserRoleSchema.default('user'),
 });
 export type SessionUser = z.infer<typeof SessionUserSchema>;
 
@@ -293,3 +298,64 @@ export const LikeResponseSchema = z.object({
   likedByMe: z.boolean(),
 });
 export type LikeResponse = z.infer<typeof LikeResponseSchema>;
+
+/* ---------- admin: user management ---------- */
+
+export const AdminUsersFilterSchema = z.enum(['all', 'registered', 'anonymous', 'disabled', 'admin']);
+export type AdminUsersFilter = z.infer<typeof AdminUsersFilterSchema>;
+
+export const AdminUsersQuerySchema = z.object({
+  q: z.string().max(80).optional(),
+  status: AdminUsersFilterSchema.default('all'),
+  page: z.coerce.number().int().min(1).max(500).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+});
+export type AdminUsersQuery = z.infer<typeof AdminUsersQuerySchema>;
+
+export const AdminUserItemSchema = z.object({
+  id: z.string(),
+  displayName: z.string(),
+  email: z.string().nullable(),
+  handle: z.string().nullable(),
+  bio: z.string().nullable(),
+  role: UserRoleSchema,
+  /** true when protected by server ADMIN_EMAILS env allowlist */
+  isEnvAdmin: z.boolean(),
+  registered: z.boolean(),
+  disabled: z.boolean(),
+  disabledAt: z.string().nullable(),
+  createdAt: z.string(),
+  catCount: z.number().int().min(0),
+  planetCount: z.number().int().min(0),
+  publicPlanetCount: z.number().int().min(0),
+  commentCount: z.number().int().min(0),
+  likeCountGiven: z.number().int().min(0),
+});
+export type AdminUserItem = z.infer<typeof AdminUserItemSchema>;
+
+export const AdminUsersSummarySchema = z.object({
+  totalUsers: z.number().int().min(0),
+  registeredUsers: z.number().int().min(0),
+  anonymousUsers: z.number().int().min(0),
+  disabledUsers: z.number().int().min(0),
+  adminUsers: z.number().int().min(0),
+});
+export type AdminUsersSummary = z.infer<typeof AdminUsersSummarySchema>;
+
+export const AdminUsersResponseSchema = z.object({
+  summary: AdminUsersSummarySchema,
+  users: z.array(AdminUserItemSchema),
+  page: z.number().int().min(1),
+  limit: z.number().int().min(1),
+  total: z.number().int().min(0),
+  totalPages: z.number().int().min(1),
+});
+export type AdminUsersResponse = z.infer<typeof AdminUsersResponseSchema>;
+
+export const AdminUpdateUserRequestSchema = z.object({
+  displayName: z.string().trim().min(1).max(30).optional(),
+  role: UserRoleSchema.optional(),
+  disabled: z.boolean().optional(),
+  revokeSessions: z.boolean().optional(),
+});
+export type AdminUpdateUserRequest = z.infer<typeof AdminUpdateUserRequestSchema>;

@@ -43,6 +43,13 @@
       "when": 1795960800000,
       "tag": "0005_cat_morph",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796028400000,
+      "tag": "0006_admin_users",
+      "breakpoints": true
     }
   ]
 }

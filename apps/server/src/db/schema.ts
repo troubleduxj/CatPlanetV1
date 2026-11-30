@@ -20,6 +20,10 @@ export const users = sqliteTable('users', {
   handleChanged: integer('handle_changed').notNull().default(0),
   /** incremented on password reset or logout-all to revoke older JWTs */
   tokenVersion: integer('token_version').notNull().default(0),
+  /** account role: 'user' | 'admin' */
+  role: text('role').notNull().default('user'),
+  /** epoch ms when account was disabled by an admin; null when active */
+  disabledAt: integer('disabled_at'),
 });
 
 export const cats = sqliteTable('cats', {

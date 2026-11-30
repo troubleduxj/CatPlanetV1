@@ -16,9 +16,11 @@ import { ensureUniqueHandle } from '../auth/handle';
 import { rateLimit } from '../middleware/rateLimit';
 import { createDb } from '../db';
 import { users } from '../db/schema';
-import type { AppEnv } from '../env';
+import { isAdminEmail, type AppEnv } from '../env';
 
-function toSessionUser(row: typeof users.$inferSelect): SessionUser {
+function toSessionUser(env: AppEnv['Bindings'], row: typeof users.$inferSelect): SessionUser {
+  const isAdmin =
+    row.email !== null && (row.role === 'admin' || isAdminEmail(env, row.email));
   return SessionUserSchema.parse({
     id: row.id,
     displayName: row.displayName,
@@ -27,6 +29,7 @@ function toSessionUser(row: typeof users.$inferSelect): SessionUser {
     handle: row.handle ?? null,
     registered: row.email !== null,
     handleChanged: row.handleChanged === 1,
+    role: isAdmin ? 'admin' : 'user',
   });
 }
 
@@ -36,7 +39,7 @@ export const meRoute = new Hono<AppEnv>()
     const db = createDb(c.env);
     const [row] = await db.select().from(users).where(eq(users.id, c.get('userId'))).limit(1);
     if (!row) return c.json({ error: 'unknown_user' }, 401);
-    return c.json(toSessionUser(row));
+    return c.json(toSessionUser(c.env, row));
   })
   .patch('/', requireRegisteredUser, zValidator('json', UpdateMeRequestSchema), async (c) => {
     const userId = c.get('userId');
@@ -51,7 +54,7 @@ export const meRoute = new Hono<AppEnv>()
     }
     const [row] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
     if (!row) return c.json({ error: 'unknown_user' }, 401);
-    return c.json(toSessionUser(row));
+    return c.json(toSessionUser(c.env, row));
   })
 
   /**
@@ -101,7 +104,7 @@ export const meRoute = new Hono<AppEnv>()
       .where(eq(users.id, userId));
 
     const [updated] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-    return c.json(toSessionUser(updated));
+    return c.json(toSessionUser(c.env, updated));
   })
 
   /**
@@ -148,6 +151,6 @@ export const meRoute = new Hono<AppEnv>()
 
       const [updated] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
       const token = await issueSessionToken(c.env, updated.id, updated.tokenVersion);
-      return c.json(SessionResponseSchema.parse({ token, user: toSessionUser(updated) }));
+      return c.json(SessionResponseSchema.parse({ token, user: toSessionUser(c.env, updated) }));
     },
   );
