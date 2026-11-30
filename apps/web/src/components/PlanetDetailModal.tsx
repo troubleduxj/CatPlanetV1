@@ -6,8 +6,8 @@ import { CatAvatar } from './CatAvatar';
 import { THEMES } from '../data/themes';
 import { useI18n } from '../i18n';
 import { CommentsPanel } from './CommentsPanel';
-import { IconHeart } from './ui/Icons';
-import type { PlanetConfig, PresetId } from '../types';
+import { IconHeart, IconSparkles } from './ui/Icons';
+import type { CatBehaviorMode, PlanetConfig, PlanetViewMode, PresetId } from '../types';
 
 export interface DetailPayload {
   id: string;
@@ -41,6 +41,8 @@ export function PlanetDetailModal({
   const [isLiked, setIsLiked] = useState(data.liked ?? false);
   const [likeCount, setLikeCount] = useState(data.likes);
   const [rotate, setRotate] = useState(true);
+  const [viewMode, setViewMode] = useState<PlanetViewMode>('orbit');
+  const [catBehaviorMode, setCatBehaviorMode] = useState<CatBehaviorMode>('roam');
 
   const theme = THEMES[data.config.theme];
 
@@ -58,9 +60,38 @@ export function PlanetDetailModal({
             <PlanetScene
               config={data.config}
               presetId={data.presetId}
+              catName={data.catName}
               autoRotate={rotate}
+              viewMode={viewMode}
+              catBehaviorMode={catBehaviorMode}
               captureId={`detail-${data.id}`}
+              onCatClick={() => {}}
             />
+            <div className="viewport-mode-bar">
+              <button
+                className={`mode-pill ${viewMode === 'orbit' ? 'mode-pill-accent' : ''}`}
+                onClick={() => setViewMode((m) => (m === 'orbit' ? 'courtyard' : 'orbit'))}
+              >
+                <IconSparkles width={14} height={14} />
+                {viewMode === 'orbit' ? t('planet.mode.landShort') : t('planet.mode.orbitShort')}
+              </button>
+              {viewMode === 'courtyard' && (
+                <div className="behavior-switch" role="group" aria-label="Cat behavior mode">
+                  <button
+                    className={catBehaviorMode === 'roam' ? 'active' : ''}
+                    onClick={() => setCatBehaviorMode('roam')}
+                  >
+                    🐾 {t('planet.catMode.roam')}
+                  </button>
+                  <button
+                    className={catBehaviorMode === 'stay' ? 'active' : ''}
+                    onClick={() => setCatBehaviorMode('stay')}
+                  >
+                    💛 {t('planet.catMode.stay')}
+                  </button>
+                </div>
+              )}
+            </div>
             <div className="viewport-hud">
               <button
                 className={`icon-btn ${rotate ? 'active' : ''}`}

@@ -35,6 +35,7 @@ export interface CloudDef {
 
 /** The cat's own amenities, placed in a ring around the cat's spot. */
 export interface CatCorner {
+  house: SurfacePoint;
   tower: SurfacePoint;
   bed: SurfacePoint;
   bowls: SurfacePoint;
@@ -213,12 +214,6 @@ function coneColored(r: number, h: number, color: THREE.Color, y: number, seg = 
   return vertexPaint(g, color);
 }
 
-function sphereColored(r: number, color: THREE.Color, y: number, x = 0, z = 0): THREE.BufferGeometry {
-  const g = new THREE.SphereGeometry(r, 7, 6);
-  g.translate(x, y, z);
-  return vertexPaint(g, color);
-}
-
 function cylColored(rt: number, rb: number, h: number, color: THREE.Color, y: number): THREE.BufferGeometry {
   const g = new THREE.CylinderGeometry(rt, rb, h, 6);
   g.translate(0, y, 0);
@@ -230,52 +225,100 @@ export function treeGeometry(themeId: PlanetConfig['theme']): THREE.BufferGeomet
   const trunkC = new THREE.Color(t.trees.trunk);
   const shapes: THREE.BufferGeometry[] = [];
 
+  const smoothSphere = (r: number, color: THREE.Color, y: number, x = 0, z = 0, sx = 1, sy = 1, sz = 1) => {
+    const g = new THREE.SphereGeometry(r, 11, 9);
+    g.scale(sx, sy, sz);
+    g.translate(x, y, z);
+    return vertexPaint(g, color);
+  };
+
   switch (t.trees.shape) {
     case 'pine': {
-      const [f1, f2, snow] = t.trees.foliage.map((c) => new THREE.Color(c));
-      shapes.push(cylColored(0.06, 0.09, 0.5, trunkC, 0.25));
-      shapes.push(coneColored(0.4, 0.72, f2, 0.72));
-      shapes.push(coneColored(0.31, 0.6, f1, 1.12));
-      shapes.push(coneColored(0.22, 0.46, snow ?? f2, 1.48));
+      // Soft plush clay-sculpted pine tree (rounded tier skirts + cozy snow/highlight crown)
+      const [f1, f2, f3] = t.trees.foliage.map((c) => new THREE.Color(c));
+      const trunk = new THREE.CylinderGeometry(0.065, 0.105, 0.48, 8);
+      trunk.translate(0, 0.24, 0);
+      shapes.push(vertexPaint(trunk, trunkC));
+      const c1 = new THREE.ConeGeometry(0.44, 0.68, 11);
+      c1.translate(0, 0.68, 0);
+      shapes.push(vertexPaint(c1, f1));
+      const c2 = new THREE.ConeGeometry(0.35, 0.58, 11);
+      c2.translate(0, 1.06, 0);
+      shapes.push(vertexPaint(c2, f2));
+      const c3 = new THREE.ConeGeometry(0.24, 0.44, 11);
+      c3.translate(0, 1.40, 0);
+      shapes.push(vertexPaint(c3, f3 ?? f2));
+      // Soft rounded clay tip puff (eliminates harsh razor spike!)
+      shapes.push(smoothSphere(0.09, f3 ?? f2, 1.56));
       break;
     }
     case 'round': {
-      const [f1, f2] = t.trees.foliage.map((c) => new THREE.Color(c));
-      shapes.push(cylColored(0.06, 0.09, 0.44, trunkC, 0.22));
-      shapes.push(sphereColored(0.36, f1, 0.62));
-      shapes.push(sphereColored(0.26, f2, 0.84, 0.12, 0.08));
+      // Animal Crossing 5-puff marshmallow clay cloud tree!
+      const [f1, f2, f3] = t.trees.foliage.map((c) => new THREE.Color(c));
+      const trunk = new THREE.CylinderGeometry(0.065, 0.105, 0.46, 8);
+      trunk.translate(0, 0.23, 0);
+      shapes.push(vertexPaint(trunk, trunkC));
+      shapes.push(smoothSphere(0.34, f1, 0.62, 0, 0, 1.08, 0.92, 1.08));
+      shapes.push(smoothSphere(0.25, f2, 0.80, 0.18, 0.08));
+      shapes.push(smoothSphere(0.23, f3 ?? f2, 0.74, -0.19, 0.06));
+      shapes.push(smoothSphere(0.22, f1, 0.72, 0.02, -0.18));
+      shapes.push(smoothSphere(0.21, f2, 0.92, -0.02, 0.04));
       break;
     }
     case 'sakura': {
+      // Lush multi-puff pastel cherry blossom clay tree with gentle curved trunk
       const [f1, f2, f3] = t.trees.foliage.map((c) => new THREE.Color(c));
-      shapes.push(cylColored(0.05, 0.08, 0.42, trunkC, 0.21));
-      shapes.push(sphereColored(0.3, f1, 0.56));
-      shapes.push(sphereColored(0.22, f2, 0.74, 0.16, 0.05));
-      shapes.push(sphereColored(0.17, f3, 0.6, -0.14, 0.1));
+      const trunk = new THREE.CylinderGeometry(0.058, 0.095, 0.48, 8);
+      trunk.rotateZ(0.08);
+      trunk.translate(0, 0.24, 0);
+      shapes.push(vertexPaint(trunk, trunkC));
+      shapes.push(smoothSphere(0.32, f1, 0.60, 0, 0, 1.15, 0.88, 1.12));
+      shapes.push(smoothSphere(0.24, f2, 0.78, 0.20, 0.06, 1.1, 0.9, 1.05));
+      shapes.push(smoothSphere(0.22, f3 ?? f2, 0.68, -0.20, 0.10, 1.08, 0.88, 1.05));
+      shapes.push(smoothSphere(0.21, f2, 0.74, -0.04, -0.18));
+      shapes.push(smoothSphere(0.19, f3 ?? f1, 0.90, 0.04, 0.02));
       break;
     }
     case 'palm': {
+      // Curved tropical clay palm with lush arched fronds & two tiny coconuts
       const [f1, f2] = t.trees.foliage.map((c) => new THREE.Color(c));
-      const trunk = new THREE.CylinderGeometry(0.05, 0.08, 0.9, 6);
-      trunk.translate(0, 0.45, 0);
-      trunk.rotateZ(0.12);
-      shapes.push(vertexPaint(trunk, trunkC));
-      for (let i = 0; i < 6; i++) {
-        const leaf = new THREE.SphereGeometry(0.3, 5, 4);
-        leaf.scale(1, 0.28, 0.42);
-        leaf.translate(0, 0, 0.32);
-        leaf.rotateX(Math.PI / 2.3);
-        leaf.rotateY((i / 6) * Math.PI * 2);
-        leaf.translate(0, 0.92, 0.02);
+      const trunk1 = new THREE.CylinderGeometry(0.065, 0.095, 0.50, 8);
+      trunk1.translate(0, 0.25, 0);
+      trunk1.rotateZ(0.08);
+      shapes.push(vertexPaint(trunk1, trunkC));
+      const trunk2 = new THREE.CylinderGeometry(0.05, 0.068, 0.48, 8);
+      trunk2.translate(0, 0.24, 0);
+      trunk2.rotateZ(0.20);
+      trunk2.translate(-0.04, 0.46, 0);
+      shapes.push(vertexPaint(trunk2, trunkC));
+      // Two cute coconuts
+      const coco = new THREE.Color('#6a452c');
+      shapes.push(smoothSphere(0.065, coco, 0.86, -0.10, 0.05));
+      shapes.push(smoothSphere(0.06, coco, 0.85, -0.16, -0.04));
+      for (let i = 0; i < 7; i++) {
+        const leaf = new THREE.SphereGeometry(0.32, 8, 6);
+        leaf.scale(1.05, 0.26, 0.46);
+        leaf.translate(0, 0, 0.34);
+        leaf.rotateX(Math.PI / 2.35);
+        leaf.rotateY((i / 7) * Math.PI * 2);
+        leaf.translate(-0.12, 0.93, 0.0);
         shapes.push(vertexPaint(leaf, i % 2 ? f1 : f2));
       }
       break;
     }
     case 'crystal': {
+      // Faceted cosmic crystal cluster with glowing floating orb
       const [f1, f2, f3] = t.trees.foliage.map((c) => new THREE.Color(c));
-      shapes.push(coneColored(0.16, 0.7, f1, 0.35, 5));
-      shapes.push(coneColored(0.1, 0.42, f2, 0.6, 5));
-      shapes.push(sphereColored(0.08, f3, 0.85));
+      shapes.push(coneColored(0.18, 0.78, f1, 0.39, 6));
+      const side1 = coneColored(0.11, 0.48, f2, 0.24, 6);
+      side1.rotateZ(0.28);
+      side1.translate(0.14, 0.02, 0.06);
+      shapes.push(side1);
+      const side2 = coneColored(0.10, 0.42, f3 ?? f2, 0.21, 6);
+      side2.rotateZ(-0.26);
+      side2.translate(-0.13, 0.02, -0.05);
+      shapes.push(side2);
+      shapes.push(smoothSphere(0.095, f3 ?? f2, 0.92));
       break;
     }
   }
@@ -286,6 +329,7 @@ export function treeGeometry(themeId: PlanetConfig['theme']): THREE.BufferGeomet
 
 export function flowerHeadGeometry(): THREE.BufferGeometry {
   const g = new THREE.IcosahedronGeometry(0.055, 0);
+  g.translate(0, 0.13, 0);
   return g;
 }
 
@@ -321,19 +365,23 @@ export function lanternGeometry(): [THREE.BufferGeometry, THREE.BufferGeometry] 
 }
 
 export function cloudGeometry(): THREE.BufferGeometry {
+  // Pillowy 6-puff handmade meringue cloud with soft underside shading
   const parts: THREE.BufferGeometry[] = [];
-  const white = new THREE.Color('#f4f2ee');
-  const specs: [number, number, number, number][] = [
-    [0.5, 0, 0, 0],
-    [0.34, 0.42, 0.1, 0.06],
-    [0.3, -0.4, 0.08, -0.05],
-    [0.24, 0.1, 0.16, -0.12],
+  const topWhite = new THREE.Color('#fbf9f5');
+  const bellyTint = new THREE.Color('#e6e4ec');
+  const specs: [number, number, number, number, boolean][] = [
+    [0.52, 0, 0.02, 0, true],
+    [0.38, 0.46, 0.04, 0.05, true],
+    [0.35, -0.44, 0.03, -0.04, true],
+    [0.28, 0.16, 0.22, -0.08, true],
+    [0.26, -0.18, 0.20, 0.08, true],
+    [0.42, 0.02, -0.12, 0.0, false],
   ];
-  for (const [r, x, y, z] of specs) {
-    const g = new THREE.SphereGeometry(r, 8, 7);
-    g.scale(1.25, 0.72, 1);
+  for (const [r, x, y, z, isTop] of specs) {
+    const g = new THREE.SphereGeometry(r, 11, 9);
+    g.scale(1.26, 0.68, 1.02);
     g.translate(x, y, z);
-    parts.push(vertexPaint(g, white));
+    parts.push(vertexPaint(g, isTop ? topWhite : bellyTint));
   }
   const merged = mergeGeometries(parts);
   parts.forEach((p) => p.dispose());
@@ -409,17 +457,26 @@ function buildPlanetData(config: PlanetConfig): PlanetData {
   const pondHeight = waterOn && theme.water ? theme.water.level - 0.06 : rawHeight(pondDir);
 
   const flatten = (dir: THREE.Vector3, h: number): number => {
-    const spots: [THREE.Vector3, number, number][] = [
-      [catDir, catHeight, 0.4],
-      [buildingDir, buildingHeight, 0.26],
-      ...(waterOn ? ([[pondDir, pondHeight, 0.24]] as [THREE.Vector3, number, number][]) : []),
+    // Sunny widened meadow around the cat + gently leveled hilltop pad for the building
+    // (compensates local sphere curvature slightly under the footprint so buildings never float!)
+    const spots: [THREE.Vector3, number, number, number][] = [
+      [catDir, catHeight, 0.46, 0.35],
+      [buildingDir, buildingHeight, 0.35, 0.55],
+      ...(waterOn ? ([[pondDir, pondHeight, 0.25, 0.0]] as [THREE.Vector3, number, number, number][]) : []),
     ];
     let out = h;
-    for (const [sd, sh, radius] of spots) {
+    for (const [sd, sh, radius, levelAmt] of spots) {
       const d = dir.angleTo(sd);
       if (d < radius) {
         const t = THREE.MathUtils.smoothstep(d / radius, 0, 1);
-        out = THREE.MathUtils.lerp(sh, out, t);
+        // Gentle tangent-plane lift near center reduces perceived curvature drop under cat & house
+        const padLift =
+          levelAmt > 0 && d < radius * 0.55
+            ? ((PLANET_RADIUS + sh) * (1 / Math.max(0.92, Math.cos(d)) - 1)) *
+              levelAmt *
+              (1 - THREE.MathUtils.smoothstep(d / (radius * 0.55), 0, 1))
+            : 0;
+        out = THREE.MathUtils.lerp(sh + padLift, out, t);
       }
     }
     return out;
@@ -478,13 +535,14 @@ function buildPlanetData(config: PlanetConfig): PlanetData {
     crustColor,
   );
 
-  /* water sphere with depth-graded vertex colors */
+  /* water sphere with depth-graded vertex colors + aDepth attribute for GPU Jelly-Sea Shader */
   let water: PlanetData['water'] = null;
   if (waterOn && theme.water) {
     const wr = PLANET_RADIUS + theme.water.level;
     const geo = new THREE.SphereGeometry(wr, 72, 48);
     const posAttr = geo.getAttribute('position') as THREE.BufferAttribute;
     const colors = new Float32Array(posAttr.count * 3);
+    const depths = new Float32Array(posAttr.count);
     const shallow = new THREE.Color(theme.water.shallow);
     const deep = new THREE.Color(theme.water.deep);
     const tmp = new THREE.Color();
@@ -492,13 +550,15 @@ function buildPlanetData(config: PlanetConfig): PlanetData {
     for (let i = 0; i < posAttr.count; i++) {
       wdir.fromBufferAttribute(posAttr, i).normalize();
       const h = heightAt(wdir);
-      const depth = THREE.MathUtils.clamp((theme.water.level - h) / 0.45, 0, 1);
+      const depth = THREE.MathUtils.clamp((theme.water.level - h) / 0.48, 0, 1);
+      depths[i] = depth;
       tmp.lerpColors(shallow, deep, depth);
       colors[i * 3] = tmp.r;
       colors[i * 3 + 1] = tmp.g;
       colors[i * 3 + 2] = tmp.b;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute('aDepth', new THREE.BufferAttribute(depths, 1));
     water = { radius: wr, geometry: geo };
   }
 
@@ -570,7 +630,7 @@ function buildPlanetData(config: PlanetConfig): PlanetData {
     if (tangent1.lengthSq() < 0.01) tangent1.set(1, 0, 0);
     tangent1.normalize();
     const tangent2 = new THREE.Vector3().crossVectors(catDir, tangent1).normalize();
-    const ringPoint = (theta: number, dist: number): SurfacePoint => {
+    const ringPoint = (theta: number, dist: number, faceCat = false): SurfacePoint => {
       const dir = catDir
         .clone()
         .multiplyScalar(Math.cos(dist))
@@ -579,7 +639,17 @@ function buildPlanetData(config: PlanetConfig): PlanetData {
           Math.sin(dist),
         )
         .normalize();
-      return makeSurfacePoint(dir, heightAt(dir));
+      const pt = makeSurfacePoint(dir, heightAt(dir));
+      if (faceCat) {
+        const up = dir.clone();
+        const toCat = catDir.clone().addScaledVector(up, -catDir.dot(up));
+        if (toCat.lengthSq() < 1e-6) toCat.copy(tangent1);
+        toCat.normalize();
+        const right = new THREE.Vector3().crossVectors(up, toCat).normalize();
+        const basis = new THREE.Matrix4().makeBasis(right, up, toCat);
+        pt.quat = new THREE.Quaternion().setFromRotationMatrix(basis);
+      }
+      return pt;
     };
     catCorner = {
       tower: ringPoint(0.4 + rng() * 0.5, 0.3),
@@ -587,14 +657,22 @@ function buildPlanetData(config: PlanetConfig): PlanetData {
       bowls: ringPoint(3.2 + rng() * 0.3, 0.17),
       yarn: ringPoint(3.9 + rng() * 0.4, 0.13),
       box: ringPoint(5.3 + rng() * 0.4, 0.31),
+      house: ringPoint(1.38 + rng() * 0.24, 0.27, true),
     };
-    cornerDirs.push(catCorner.tower.dir, catCorner.bed.dir, catCorner.bowls.dir, catCorner.box.dir);
+    cornerDirs.push(
+      catCorner.house.dir,
+      catCorner.tower.dir,
+      catCorner.bed.dir,
+      catCorner.bowls.dir,
+      catCorner.box.dir,
+    );
   }
 
   const avoidAll: [THREE.Vector3, number][] = [
     [catDir, 0.26],
-    [buildingDir, 0.22],
+    [buildingDir, 0.28],
     ...(waterOn ? ([[pondDir, 0.2]] as [THREE.Vector3, number][]) : []),
+    ...(catCorner ? ([[catCorner.house.dir, 0.16]] as [THREE.Vector3, number][]) : []),
     ...cornerDirs.map((d) => [d, 0.11] as [THREE.Vector3, number]),
   ];
 

@@ -8,7 +8,7 @@ import { useFeed, useLikeMutation } from '../api/feed';
 import { useI18n } from '../i18n';
 import { Reveal } from '../components/ui/Reveal';
 import { IconChevronDown, IconPaw, IconSparkles, IconCompass } from '../components/ui/Icons';
-import type { PlanetConfig } from '../types';
+import type { CatBehaviorMode, PlanetConfig, PlanetViewMode } from '../types';
 import type { TranslationKey } from '../i18n/en';
 
 const HERO_CONFIG: PlanetConfig = {
@@ -23,6 +23,8 @@ export function LandingPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const [detail, setDetail] = useState<DetailPayload | null>(null);
+  const [heroViewMode, setHeroViewMode] = useState<PlanetViewMode>('orbit');
+  const [heroCatMode, setHeroCatMode] = useState<CatBehaviorMode>('roam');
   const likeMutation = useLikeMutation();
 
   /* live community feed (hot first); graceful fallback to demo fixtures offline */
@@ -52,11 +54,60 @@ export function LandingPage() {
       {/* ---------- HERO ---------- */}
       <section className="hero">
         <div className="hero-canvas">
-          <PlanetScene config={HERO_CONFIG} presetId="orange-tabby" autoRotate heroOffset />
+          <PlanetScene
+            config={HERO_CONFIG}
+            presetId="orange-tabby"
+            catName="Mochi"
+            catPersonality={['playful', 'affectionate']}
+            autoRotate
+            heroOffset
+            viewMode={heroViewMode}
+            catBehaviorMode={heroCatMode}
+            onCatClick={() => {}}
+          />
         </div>
-        <div className="hero-scrim" />
+        <div
+          className="hero-scrim"
+          style={{
+            opacity: heroViewMode === 'courtyard' ? 0 : 1,
+            transition: 'opacity 0.45s ease',
+          }}
+        />
 
-        <div className="container hero-container">
+        <div className="hero-mode-bar">
+          {heroViewMode === 'courtyard' && (
+            <div className="behavior-switch" role="group" aria-label="Cat behavior mode">
+              <button
+                className={heroCatMode === 'roam' ? 'active' : ''}
+                onClick={() => setHeroCatMode('roam')}
+              >
+                🐾 {t('planet.catMode.roam')}
+              </button>
+              <button
+                className={heroCatMode === 'stay' ? 'active' : ''}
+                onClick={() => setHeroCatMode('stay')}
+              >
+                💛 {t('planet.catMode.stay')}
+              </button>
+            </div>
+          )}
+          <button
+            className={`mode-pill ${heroViewMode === 'orbit' ? 'mode-pill-accent' : ''}`}
+            onClick={() => setHeroViewMode((m) => (m === 'orbit' ? 'courtyard' : 'orbit'))}
+          >
+            <IconSparkles width={15} height={15} />
+            {heroViewMode === 'orbit' ? t('planet.mode.land') : t('planet.mode.orbit')}
+          </button>
+        </div>
+
+        <div
+          className="container hero-container"
+          style={{
+            opacity: heroViewMode === 'courtyard' ? 0 : 1,
+            pointerEvents: heroViewMode === 'courtyard' ? 'none' : undefined,
+            transition: 'opacity 0.35s ease',
+          }}
+        >
           <div className="hero-content">
             <div className="hero-badge">
               <span className="dot" />

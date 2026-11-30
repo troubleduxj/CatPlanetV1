@@ -10,10 +10,12 @@ import { IconPaw, IconReset, IconRotate, IconSparkles, IconPlus, IconMinus } fro
 import type { PlanetSceneHandle } from '../three/PlanetScene';
 import type {
   BuildingId,
+  CatBehaviorMode,
   CatPlanet,
   DecorationId,
   LightingMood,
   PlanetConfig,
+  PlanetViewMode,
   ThemeId,
   TimeOfDay,
   TranslationKey,
@@ -78,6 +80,8 @@ export function StudioPage() {
   });
   const [visibility, setVisibility] = useState<Visibility>(editing?.visibility ?? 'private');
   const [autoRotate, setAutoRotate] = useState(true);
+  const [viewMode, setViewMode] = useState<PlanetViewMode>('orbit');
+  const [catBehaviorMode, setCatBehaviorMode] = useState<CatBehaviorMode>('roam');
   const [envIntensity, setEnvIntensity] = useState(1);
   const resetRef = useRef<PlanetSceneHandle | null>(null);
 
@@ -213,11 +217,41 @@ export function StudioPage() {
               presetId={cat?.presetId ?? 'orange-tabby'}
               furColor={cat?.furColor}
               catMorph={cat?.morph}
+              catName={cat?.name}
+              catPersonality={cat?.personality}
               autoRotate={autoRotate}
               envIntensity={envIntensity}
+              viewMode={viewMode}
+              catBehaviorMode={catBehaviorMode}
               captureId="studio"
               onControls={(h) => (resetRef.current = h)}
+              onCatClick={() => {}}
             />
+            <div className="viewport-mode-bar">
+              <button
+                className={`mode-pill ${viewMode === 'orbit' ? 'mode-pill-accent' : ''}`}
+                onClick={() => setViewMode((m) => (m === 'orbit' ? 'courtyard' : 'orbit'))}
+              >
+                <IconSparkles width={14} height={14} />
+                {viewMode === 'orbit' ? t('planet.mode.landShort') : t('planet.mode.orbitShort')}
+              </button>
+              {viewMode === 'courtyard' && (
+                <div className="behavior-switch" role="group" aria-label="Cat behavior mode">
+                  <button
+                    className={catBehaviorMode === 'roam' ? 'active' : ''}
+                    onClick={() => setCatBehaviorMode('roam')}
+                  >
+                    🐾 {t('planet.catMode.roam')}
+                  </button>
+                  <button
+                    className={catBehaviorMode === 'stay' ? 'active' : ''}
+                    onClick={() => setCatBehaviorMode('stay')}
+                  >
+                    💛 {t('planet.catMode.stay')}
+                  </button>
+                </div>
+              )}
+            </div>
             <div className="viewport-hud">
               <button
                 className={`icon-btn ${autoRotate ? 'active' : ''}`}
@@ -248,7 +282,9 @@ export function StudioPage() {
                 <IconReset />
               </button>
             </div>
-            <div className="viewport-hint">{t('landing.hero.hint')}</div>
+            <div className="viewport-hint">
+              {viewMode === 'courtyard' ? t('planet.courtyardHint') : t('landing.hero.hint')}
+            </div>
           </div>
 
           {/* ---------------- control panel ---------------- */}

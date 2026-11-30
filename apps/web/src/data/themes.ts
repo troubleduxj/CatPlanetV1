@@ -57,7 +57,7 @@ export const THEMES: Record<ThemeId, ThemeDef> = {
     particles: 'dust',
     particleColor: '#ffe9b0',
     defaultBuilding: 'cottage',
-    defaultDecorations: ['trees', 'flowers', 'grass', 'pond', 'rocks', 'clouds', 'catcorner', 'butterflies'],
+    defaultDecorations: ['trees', 'flowers', 'grass', 'pond', 'lanterns', 'rocks', 'clouds', 'catcorner', 'butterflies'],
     thumb: { base: '#5d8a55', light: '#a8c98a', dark: '#33593f', water: '#5fb0c9' },
   },
   ocean: {
@@ -81,7 +81,7 @@ export const THEMES: Record<ThemeId, ThemeDef> = {
     particles: 'bubbles',
     particleColor: '#cfeef5',
     defaultBuilding: 'lighthouse',
-    defaultDecorations: ['trees', 'flowers', 'grass', 'rocks', 'clouds', 'catcorner', 'butterflies'],
+    defaultDecorations: ['trees', 'flowers', 'grass', 'pond', 'rocks', 'clouds', 'catcorner', 'butterflies'],
     thumb: { base: '#d9c98d', light: '#f2ecd2', dark: '#a98e56', water: '#3aa8c4' },
   },
   sakura: {

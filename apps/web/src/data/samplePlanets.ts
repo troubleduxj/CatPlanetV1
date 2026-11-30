@@ -32,7 +32,7 @@ export const SAMPLE_PLANETS: SamplePlanet[] = [
       timeOfDay: 'day',
       mood: 'rose-twilight',
       building: 'lighthouse',
-      decorations: ['trees', 'flowers', 'grass', 'rocks', 'clouds', 'catcorner', 'butterflies'],
+      decorations: ['trees', 'flowers', 'grass', 'pond', 'rocks', 'clouds', 'catcorner', 'butterflies'],
     },
   },
   {
@@ -122,7 +122,7 @@ export const SAMPLE_PLANETS: SamplePlanet[] = [
       timeOfDay: 'dusk',
       mood: 'crisp-aurora',
       building: 'lighthouse',
-      decorations: ['trees', 'grass', 'rocks', 'clouds', 'catcorner'],
+      decorations: ['trees', 'grass', 'pond', 'rocks', 'clouds', 'catcorner'],
     },
   },
   {

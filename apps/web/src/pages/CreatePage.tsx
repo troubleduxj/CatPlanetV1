@@ -364,6 +364,8 @@ export function CreatePage() {
                   presetId={d.presetId ?? 'orange-tabby'}
                   furColor={d.furColor}
                   morph={d.morph}
+                  catName={d.name}
+                  personality={d.personality}
                 />
                 <span className="look-preview-hint">{t('create.look.hint')}</span>
               </div>

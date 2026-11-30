@@ -43,7 +43,7 @@ describe('procedural planet engine', () => {
     const data = getPlanetData(configWith(843141691));
     expect(data.catCorner).not.toBeNull();
     const cc = data.catCorner!;
-    for (const item of [cc.tower, cc.bed, cc.bowls, cc.yarn, cc.box]) {
+    for (const item of [cc.house, cc.tower, cc.bed, cc.bowls, cc.yarn, cc.box]) {
       const angle = item.dir.angleTo(data.cat.dir);
       expect(angle).toBeGreaterThan(0.05);
       expect(angle).toBeLessThan(0.45);

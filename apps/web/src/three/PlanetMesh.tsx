@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { getPlanetData, PLANET_RADIUS } from './planetData';
-import { THEMES } from '../data/themes';
+import { applyClayTerrainShader, createJellyWaterMaterial } from './planetShaders';
+import { useGraphicsQuality } from './graphicsQuality';
+import { LIGHTING_MOODS, THEMES, TIME_OF_DAY } from '../data/themes';
 import type { PlanetConfig } from '../types';
 
 /* ---------- atmosphere rim glow ---------- */
@@ -24,14 +26,14 @@ const atmosphereFragment = /* glsl */ `
   varying vec3 vNormal;
   varying vec3 vViewDir;
   void main() {
-    float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewDir))), 4.6);
+    float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewDir))), 4.4);
     float core = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewDir))), 2.2);
-    vec3 col = uColor * rim * uIntensity + uColor * core * uIntensity * 0.1;
+    vec3 col = uColor * rim * uIntensity + uColor * core * uIntensity * 0.12;
     gl_FragColor = vec4(col, 1.0);
   }
 `;
 
-function Atmosphere({ color, intensity = 0.8 }: { color: string; intensity?: number }) {
+function Atmosphere({ color, intensity = 0.85 }: { color: string; intensity?: number }) {
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -50,69 +52,78 @@ function Atmosphere({ color, intensity = 0.8 }: { color: string; intensity?: num
   );
   useEffect(() => () => material.dispose(), [material]);
   return (
-    <mesh scale={1.075}>
+    <mesh scale={1.08}>
       <sphereGeometry args={[PLANET_RADIUS, 48, 32]} />
       <primitive object={material} attach="material" />
     </mesh>
   );
 }
 
-/* ---------- water sphere ---------- */
+/* ---------- GPU Jelly-Sea Water Sphere (zero CPU vertex loop!) ---------- */
 
 function Water({
   geometry,
-  color,
+  shallow,
+  deep,
+  sunColor,
+  sunDir,
   opacity,
   roughness,
   ice,
 }: {
   geometry: THREE.BufferGeometry;
-  color: string;
+  shallow: string;
+  deep: string;
+  sunColor: string;
+  sunDir: [number, number, number];
   opacity: number;
   roughness: number;
   ice?: boolean;
 }) {
-  const ref = useRef<THREE.Mesh>(null);
-  const base = useMemo(() => {
-    const attr = geometry.getAttribute('position') as THREE.BufferAttribute;
-    return { positions: attr.array.slice() as unknown as Float32Array };
-  }, [geometry]);
+  const meshRef = useRef<THREE.Mesh>(null);
+
+  const shaderMat = useMemo(
+    () =>
+      createJellyWaterMaterial({
+        shallowHex: shallow,
+        deepHex: deep,
+        sunHex: sunColor,
+        sunDir,
+        opacity,
+        ice,
+      }),
+    [shallow, deep, sunColor, sunDir, opacity, ice],
+  );
+
+  // Clean GLTFExporter fallback so exported .glb keeps translucent colored water
+  const exportMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        color: '#ffffff',
+        transparent: opacity < 1,
+        opacity,
+        roughness,
+        metalness: 0.08,
+        depthWrite: false,
+      }),
+    [opacity, roughness],
+  );
+
+  useEffect(() => {
+    if (meshRef.current) {
+      meshRef.current.userData.exportMaterial = exportMat;
+    }
+  }, [exportMat]);
+
+  useEffect(() => () => shaderMat.dispose(), [shaderMat]);
+  useEffect(() => () => exportMat.dispose(), [exportMat]);
 
   useFrame(({ clock }) => {
-    if (ice || !ref.current) return;
-    const t = clock.elapsedTime;
-    const attr = (ref.current.geometry as THREE.BufferGeometry).getAttribute('position') as THREE.BufferAttribute;
-    const arr = attr.array as Float32Array;
-    const orig = base.positions;
-    for (let i = 0; i < attr.count; i++) {
-      const x = orig[i * 3];
-      const y = orig[i * 3 + 1];
-      const z = orig[i * 3 + 2];
-      const len = Math.sqrt(x * x + y * y + z * z) || 1;
-      const wave =
-        Math.sin(t * 1.4 + x * 1.9 + z * 1.3) * 0.045 +
-        Math.sin(t * 2.2 + y * 2.6 - x * 1.1) * 0.022;
-      const k = (len + wave) / len;
-      arr[i * 3] = x * k;
-      arr[i * 3 + 1] = y * k;
-      arr[i * 3 + 2] = z * k;
-    }
-    attr.needsUpdate = true;
+    shaderMat.uniforms.uTime.value = clock.elapsedTime;
   });
 
-  return (
-    <mesh ref={ref} geometry={geometry} renderOrder={2}>
-      <meshStandardMaterial
-        vertexColors
-        color={color}
-        transparent={opacity < 1}
-        opacity={opacity}
-        roughness={roughness}
-        metalness={0.08}
-        depthWrite={false}
-      />
-    </mesh>
-  );
+  return <mesh ref={meshRef} geometry={geometry} material={shaderMat} renderOrder={2} />;
 }
 
 /* ---------- main planet ---------- */
@@ -120,16 +131,36 @@ function Water({
 export function PlanetMesh({ config }: { config: PlanetConfig }) {
   const data = getPlanetData(config);
   const theme = THEMES[config.theme];
+  const tod = TIME_OF_DAY[config.timeOfDay];
+  const mood = LIGHTING_MOODS[config.mood ?? 'warm-golden'];
+  const quality = useGraphicsQuality();
+
+  const terrainMaterial = useMemo(() => {
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.90,
+      metalness: 0,
+    });
+    applyClayTerrainShader(mat, {
+      rockHex: theme.rocks,
+      rimHex: theme.atmosphere,
+      enableDetail: quality.tier !== 'low',
+    });
+    return mat;
+  }, [theme.rocks, theme.atmosphere, quality.tier]);
+
+  useEffect(() => () => terrainMaterial.dispose(), [terrainMaterial]);
 
   return (
     <group>
-      <mesh geometry={data.terrain} renderOrder={1}>
-        <meshStandardMaterial vertexColors roughness={0.95} metalness={0} />
-      </mesh>
+      <mesh geometry={data.terrain} material={terrainMaterial} receiveShadow renderOrder={1} />
       {data.water && theme.water && (
         <Water
           geometry={data.water.geometry}
-          color="#ffffff"
+          shallow={theme.water.shallow}
+          deep={theme.water.deep}
+          sunColor={mood.sun}
+          sunDir={tod.sun.position}
           opacity={theme.water.opacity}
           roughness={theme.water.roughness}
           ice={theme.water.ice}

@@ -87,7 +87,8 @@ function buildCleanExportGroup(source: THREE.Object3D, name: string): {
 
     const mesh = obj as THREE.Mesh;
     if (mesh.isMesh && mesh.geometry && mesh.material) {
-      const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+      const exportOverride = mesh.userData?.exportMaterial as THREE.Material | undefined;
+      const mat = exportOverride ?? (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material);
       if (!mat || (mat as THREE.ShaderMaterial).isShaderMaterial) return;
       const cloned = new THREE.Mesh(mesh.geometry, mat);
       cloned.name = mesh.name || 'Mesh';

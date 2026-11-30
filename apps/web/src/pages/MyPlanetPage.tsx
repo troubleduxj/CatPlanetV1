@@ -32,7 +32,7 @@ import {
   IconX,
 } from '../components/ui/Icons';
 import type { PlanetSceneHandle } from '../three/PlanetScene';
-import type { CameraPresetId, CatTypeId, TranslationKey } from '../types';
+import type { CameraPresetId, CatBehaviorMode, CatTypeId, PlanetViewMode, TranslationKey } from '../types';
 
 export function MyPlanetPage() {
   const { t, lang } = useI18n();
@@ -51,6 +51,8 @@ export function MyPlanetPage() {
   const [postcardSnapshot, setPostcardSnapshot] = useState<string | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
+  const [viewMode, setViewMode] = useState<PlanetViewMode>('orbit');
+  const [catBehaviorMode, setCatBehaviorMode] = useState<CatBehaviorMode>('roam');
   const [activeCamera, setActiveCamera] = useState<CameraPresetId>('overview');
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [hudVisible, setHudVisible] = useState(true);
@@ -127,12 +129,23 @@ export function MyPlanetPage() {
 
   const selectCameraPreset = (preset: CameraPresetId) => {
     setActiveCamera(preset);
-    setAutoRotate(preset === 'overview');
+    setAutoRotate(viewMode === 'orbit' && preset === 'overview');
     sceneRef.current?.setCameraPreset(preset);
   };
 
+  const toggleViewMode = () => {
+    const next: PlanetViewMode = viewMode === 'orbit' ? 'courtyard' : 'orbit';
+    setViewMode(next);
+    setActiveCamera('overview');
+    if (next === 'courtyard') {
+      setAutoRotate(false);
+      pushToast(t('planet.landToast', { name: catName ?? planetName ?? 'Cat' }), 'info');
+    } else {
+      pushToast(t('planet.orbitToast'), 'info');
+    }
+  };
+
   const handleCatPet = () => {
-    soundEngineRef.current?.playGentlePurr();
     pushToast(t('planet.purrToast', { name: catName ?? 'Cat' }), 'info');
   };
 
@@ -247,7 +260,11 @@ export function MyPlanetPage() {
           presetId={presetId}
           furColor={cat?.furColor}
           catMorph={cat?.morph}
+          catName={catName}
+          catPersonality={cat?.personality}
           autoRotate={autoRotate}
+          viewMode={viewMode}
+          catBehaviorMode={catBehaviorMode}
           captureId="planet-main"
           onControls={(h) => (sceneRef.current = h)}
           onCatClick={handleCatPet}
@@ -300,6 +317,29 @@ export function MyPlanetPage() {
               <button className="btn btn-ghost" onClick={() => navigate('/collection')}>
                 ← {t('planet.back')}
               </button>
+              <button
+                className={`mode-pill ${viewMode === 'orbit' ? 'mode-pill-accent' : ''}`}
+                onClick={toggleViewMode}
+              >
+                <IconSparkles width={15} height={15} />
+                {viewMode === 'orbit' ? t('planet.mode.land') : t('planet.mode.orbit')}
+              </button>
+              {viewMode === 'courtyard' && (
+                <div className="behavior-switch" role="group" aria-label="Cat behavior mode">
+                  <button
+                    className={catBehaviorMode === 'roam' ? 'active' : ''}
+                    onClick={() => setCatBehaviorMode('roam')}
+                  >
+                    🐾 {t('planet.catMode.roam')}
+                  </button>
+                  <button
+                    className={catBehaviorMode === 'stay' ? 'active' : ''}
+                    onClick={() => setCatBehaviorMode('stay')}
+                  >
+                    💛 {t('planet.catMode.stay')}
+                  </button>
+                </div>
+              )}
               <div className="segmented" style={{ width: 'auto' }}>
                 {(['overview', 'cat', 'building', ...(config.decorations.includes('pond') && theme.water ? ['pond'] : [])] as CameraPresetId[]).map(
                   (preset) => (
